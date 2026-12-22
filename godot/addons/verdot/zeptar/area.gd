@@ -14,6 +14,10 @@ const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Item
 @export_storage var number := AreaData.SHARED
 @export_storage var own := false ## whether the mod adds it to the game's areas; if not, it is the disc's
 
+## Parts of the area's own code that do not run: Zeptar's docs/MODS.md, "An area's own events" (bits, as EVENTS has them)
+@export_flags("Arrival", "Every Frame", "Examining", "Picking Up and Using Items", "Special Objects", "Player's Death", "Creatures' Rules")
+var events_off := 0
+
 @export_group("Area of the Mod's")
 @export var title := "" ## Its name on the map and in the menus: capitals, digits, spaces, ' ( )
 @export_file("*.glb", "*.gltf") var map_file := "": ## The glTF file its map is made from
@@ -23,6 +27,8 @@ const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Item
 @export_enum("Tower:tower", "Cave:cave", "Fire:fire") var light := "tower"
 @export var sounds := 17 ## The disc's area whose sounds it has
 @export var music := 17  ## The disc's area whose music it has
+
+const EVENTS: Array[String] = ["arrival", "frame", "examine", "items", "objects", "death", "creatures"]
 
 var show_walked := false:
 	set(shown):
@@ -200,6 +206,8 @@ static func _walked_mesh(ground: TriangleMesh) -> ArrayMesh:
 # An area of the disc's has none of these to choose
 func _validate_property(property: Dictionary) -> void:
 	if property.name in ["title", "map_file", "light", "sounds", "music"] and not own:
+		property.usage = PROPERTY_USAGE_NONE
+	elif property.name == "events_off" and (own or number == AreaData.SHARED):
 		property.usage = PROPERTY_USAGE_NONE
 	elif property.name in ["sounds", "music"]:
 		property.hint = PROPERTY_HINT_ENUM

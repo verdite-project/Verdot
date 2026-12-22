@@ -116,6 +116,7 @@ func _changed(dock: Dock) -> void:
 	maid.set("drop_items", [266, 65535, 65535])
 	maid.set("spawn_cost", 11)
 	maid.set("spawn_cost", int(maid.disc_values().spawn_cost)) # (as it was: not a change)
+	area.events_off = 1 << Area.EVENTS.find("arrival") | 1 << Area.EVENTS.find("creatures")
 	var kind := _find(area, "creature_types", int(maid.all_values().type))
 	kind.set("max_hp", 777)
 	_find(area, "items", _first(area, "items")).free()
@@ -133,6 +134,7 @@ func _changed(dock: Dock) -> void:
 	var changed: Dictionary = json.get("changed", {}).get("creatures", {}).get("48", {})
 	_check("the changes are in the mod", changed == {"position": [312320.0, 262144.0, 257600.0], "facing": 1024.0, "drop_items": [266.0, 65535.0, 65535.0]}
 			and json.changed.creature_types == {str(kind.index): {"max_hp": 777.0}})
+	_check("  the events switched off", json.get("events_off") == ["arrival", "creatures"])
 	_check("  the one taken away", json.get("removed", {}).get("items", []).size() == 1 and json.removed.size() == 1)
 	_check("  and the new ones", json.added.creatures.size() == 1 and json.added.creatures[0].copy_of == 48.0
 			and json.added.items.size() == 1 and json.added.items[0].item == 0.0)
@@ -308,7 +310,7 @@ func _own_area(dock: Dock) -> void:
 	_check("  the player comes in on its floor", absf(area.distance_along(start.position + Vector3.UP, Vector3.DOWN) - 1.0) < 0.01)
 	var of_the_disc := AreaChanges.scene_of(17, {})
 	_check("  its settings are in the Inspector, and none in an area of the disc's", _has_setting(area, "map_file")
-			and not _has_setting(of_the_disc, "map_file"))
+			and not _has_setting(of_the_disc, "map_file") and _has_setting(of_the_disc, "events_off") and not _has_setting(area, "events_off"))
 	of_the_disc.free()
 	area.title = "MADE UP HALL"
 	var floor := start.position

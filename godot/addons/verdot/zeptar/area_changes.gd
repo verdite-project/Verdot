@@ -22,6 +22,8 @@ static func scene_of(area: int, changes: Dictionary) -> Area:
 	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Objects"
 	if changes.has("new_area"):
 		root.take_own(changes)
+	for part: String in changes.get("events_off", []):
+		root.events_off |= 1 << Area.EVENTS.find(part) if Area.EVENTS.has(part) else 0
 	for list: String in data.edited_lists():
 		var folder := Node3D.new()
 		folder.name = Area.FOLDERS[list]
@@ -70,6 +72,9 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	if root.number != AreaData.SHARED:
 		out["area"] = root.number
 	var empty := out.size()
+	var off := Area.EVENTS.filter(func(part: String) -> bool: return root.events_off & 1 << Area.EVENTS.find(part))
+	if not off.is_empty():
+		out["events_off"] = off
 	if root.own:
 		out["new_area"] = root.own_settings()
 		if root.title != "":

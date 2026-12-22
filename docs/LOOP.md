@@ -107,7 +107,19 @@ Stage 5
 - [x] A mod's own weapon or shield in the hand (`held/`, `port/mods/held_weapon.hpp`, Held With): only the weapon's mesh, put
       into the game's hand when it is loaded. Not for the two-handed hand models 31 to 34. Seen: a sword, a two-handed one, a shield.
 
-Stage 6: not begun.
+Stage 6
+- [x] Zeptar: areas the disc has not (`port/include/port/areas.h`, `port/area_file/new_area.hpp`), their map from the mod, the
+      rest from the player's disc or empty; plain new things without `copy_of`; creatures there; `--area-export 7:DIR` for an empty one.
+- [x] Editor: New Area..., the map shown in the scene, Start, settings in the Inspector, Play Here (`zeptar/map_making/`:
+      glTF to the game's map with collision, visibility and pictures). Guide: `docs/zeptar/new-areas.md`.
+- [x] Seen in the game: walls, slope, pool with see-through water, borrowed creatures, a save point, a maze of 256 cells, in
+      all three renderers; a script's warp, quick save and load, the automap. Visibility: 8 views in the maze the same as with
+      everything visible.
+- [ ] Nice to have: parts shared by quarter turns, a title picture for a new area, light colours of its own, a big map made
+      without holding the editor up (7 s for 256 cells while the computer was busy).
+
+Left over, in this order: Holyland's suite and editor test with this repository as it is now, and the kinds test; the areas'
+built-in events off (stage 4); magic (stage 4); native code mods (stage 2); Windows builds.
 
 ## Learnt
 
@@ -139,5 +151,11 @@ Stage 6: not begun.
 - The weapon in the hand is drawn only while swinging: test it with `--kbm-events` (`400 button down Mouse Left`).
 - Which way a face looks: the disc's models have a volume below 0 (`_volume` in the editor test), glTF's above. Shields are
   mirrored. A figure of plain boxes does not show a model that is inside out: use a colour for each side.
+- The game reads an area's images in runs of 32 KB and drops the row cut off at a run's end: it must be there again after it
+  (`docs/AREA_FILES.md`). A title that does not end in FFFF is read again for ever: the game stays on "loading".
+- A free record is all FF: `spawn_cost` 255 keeps a creature from ever coming. `Area::begin` makes a plain one.
+- The areas without creatures have archives with an empty table (0 entries).
+- glTF's see-through materials are `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` in Godot. In the editor a node without an owner is not
+  written to glTF. A folder called `maps` in the plugin is ignored by git and left out by the test tools.
 - `/tmp` is memory (7.8 GB for everyone on the computer): delete frame dumps as soon as the picture is made.
 - The computer has 16 cores: Zeptar's suite can go with more than `-j4` when memory allows.

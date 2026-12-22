@@ -1,0 +1,14 @@
+.godot/
+# the game's data, from your own disc: never to be shared
+.holyland/
+.zeptar/
+maps/
+# your own maps and your mod
+my_maps/
+mods/*
+*.hlmod
+*.stmod
+*.uid
+*.import
+# the games a project is not for (addons/verdot/games.gd)
+.gdignore

@@ -32,6 +32,7 @@ is unfinished, stop the loop, report.
 - Before each build or game run, read `free -m`. Under 2500 MB available: do not build, do reading or editing instead.
 - One heavy job at a time: never a build beside a game run or Godot. Builds use `-j6` when over 7000 MB is available, else
   `-j2`, under `systemd-run --user --scope -p MemoryMax=4000M -p MemorySwapMax=0` (2500M with `-j2`), so that this
+  loop's job dies before others.
 - Never rebuild Godot unless a patch to it is unavoidable; then `--jobs 2` with the same limit.
 - No subagents. Stop only processes this loop started, by id.
 - Games run headless, never with a window on the owner's screen.

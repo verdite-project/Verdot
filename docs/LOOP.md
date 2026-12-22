@@ -74,7 +74,13 @@ Stage 2
 - [x] The maid as a mod: 27 of 27 pictures the same as from the patched disc; sanitizer run clean in the mods' code.
 - [x] Packages: `port/mods/{zip_file,mod_package}.hpp`, a `.stmod` dropped on the game's window or put in the mods folder is
       installed at the next start; Make Mod in the dock.
-- [ ] Native code mods.
+- [x] Native code mods: `modding/include/zeptar_mod.h` (API 1.1), `port/plugins/`, example `modding/examples/hello`. Events, the
+      scripts' functions, the save, and hooks on any function of the game.
+- [x] A mod's settings (Mods page, `mods.json`) and keys (Key Bindings, `settings.ini`), for scripts and native code:
+      `port/mods/mod_settings.hpp`, `port/include/port/mod_settings.h`. Tests: `mods_scripts`, `player_menu_mod_settings`,
+      `controls_mods_keys`.
+- [x] Windows: cross-built here and run in Wine: the scripts test with native code passes. The packages (AppImage, Windows)
+      carry `verdot/`, libverdot and its C++ libraries (`packaging/mods.sh`); the packages themselves were not built.
 
 Stage 3
 - [x] `port/area_file`: an area's lists and the shared ones read and changed by field; mods' `maps/017.json` and
@@ -91,7 +97,7 @@ Stage 4
 - [x] `godot/addons/verdot/zeptar/api/`: the `Zeptar*` classes. Test: `tools/scripts_test/run.py` (`mods_scripts`).
 - [x] Editor: a script for a creature, kind, object or item, and the mod's; Play Here turns mods on, reloads scripts, and
       can keep the player from being hurt.
-- [ ] Switching the areas' own built-in events off; the player's magic as something with a script and numbers.
+- [x] Parts of an area's own events switched off (`events_off`); the player's magic: numbers, names, what rings give, scripts.
 
 Stage 5
 - [x] New items from the 11 blank numbers (`copy_of`), names and descriptions (`names`, `port/mods/message_table.hpp`),
@@ -118,8 +124,9 @@ Stage 6
 - [ ] Nice to have: parts shared by quarter turns, a title picture for a new area, light colours of its own, a big map made
       without holding the editor up (7 s for 256 cells while the computer was busy).
 
-Left over, in this order: Holyland's suite and editor test with this repository as it is now, and the kinds test; the areas'
-built-in events off (stage 4); magic (stage 4); native code mods (stage 2); Windows builds.
+Left over, in this order: settings and keys made in the dock's Mod tab (now written in `mod.json` by hand); the `Holyland*` and
+`Zeptar*` classes compared for other gaps; `events_off` in the exact states' fingerprint; the nice-to-haves of stage 6;
+Holyland's Windows build with this repository.
 
 ## Learnt
 
@@ -159,3 +166,7 @@ built-in events off (stage 4); magic (stage 4); native code mods (stage 2); Wind
   written to glTF. A folder called `maps` in the plugin is ignored by git and left out by the test tools.
 - `/tmp` is memory (7.8 GB for everyone on the computer): delete frame dumps as soon as the picture is made.
 - The computer has 16 cores: Zeptar's suite can go with more than `-j4` when memory allows.
+- Zeptar for Windows on Linux: the recipe is in its `docs/BUILDING.md`; llvm-mingw is in the main Holyland checkout's
+  `out/llvm-mingw-linux` (read only). A test under Wine needs `Z:` before paths it gives to scripts.
+- In `on_area_entered` a script waits a second before `game.spawn`.
+- `ctest -j9` is fine for Zeptar's suite: 85 s. The sanitizer build's `player_menu_mods` fails only on the old report above.

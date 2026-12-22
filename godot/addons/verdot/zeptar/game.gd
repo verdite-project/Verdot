@@ -37,8 +37,7 @@ static func missing() -> String:
 static func areas(problems: PackedStringArray) -> Array:
 	if not FileAccess.file_exists(AreaData.CACHE + "/areas.json") and not _export("list", AreaData.CACHE, problems):
 		return []
-	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(AreaData.CACHE + "/areas.json"))
-	return read if read is Array else []
+	return AreaData.areas()
 
 
 ## Takes an area from the disc, unless it was before

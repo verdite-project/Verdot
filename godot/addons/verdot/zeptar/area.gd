@@ -4,22 +4,81 @@
 extends Node3D
 
 const AreaData := preload("area_data.gd")
+const MapFile := preload("map_making/map_file.gd")
 const Record := preload("record.gd")
+const Space := preload("space.gd")
+const START := "Start" # the node where the player comes in, looking as a camera does
 const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Items", "creature_types": "Creature Types", "blocks": "Blocks",
 		"item_types": "Items", "object_types": "Object Kinds"}
 
 @export_storage var number := AreaData.SHARED
+@export_storage var own := false ## whether the mod adds it to the game's areas; if not, it is the disc's
+
+@export_group("Area of the Mod's")
+@export var title := "" ## Its name on the map and in the menus: capitals, digits, spaces, ' ( )
+@export_file("*.glb", "*.gltf") var map_file := "": ## The glTF file its map is made from
+	set(file):
+		map_file = file
+		_show_map()
+@export_enum("Tower:tower", "Cave:cave", "Fire:fire") var light := "tower"
+@export var sounds := 17 ## The disc's area whose sounds it has
+@export var music := 17  ## The disc's area whose music it has
 
 var show_walked := false:
 	set(shown):
 		show_walked = shown
 		for record in records():
 			record.set_walked_shown(shown)
+		_show_map()
+
+var _map: Node3D # what is drawn of the map of an area of the mod's
 
 
 ## What the area is on the disc. Its `problem` says when it could not be read.
 func area_data() -> AreaData:
 	return AreaData.of(number)
+
+
+## Its map, null when it is one of the disc's or has no file yet
+func own_map() -> MapFile:
+	return MapFile.of(map_file) if own and FileAccess.file_exists(map_file) else null
+
+
+## How far along a ray (Godot's space) what is walked on is first met; INF when it is not
+func distance_along(from: Vector3, direction: Vector3) -> float:
+	if not own:
+		return area_data().distance_along(from, direction)
+	var hit := {}
+	if own_map() != null and own_map().ground != null:
+		hit = own_map().ground.intersect_ray(from, direction)
+	return from.distance_to(hit.position) if not hit.is_empty() else INF
+
+
+## "new_area" of the mod's file (Zeptar's docs/MODS.md), and back
+func own_settings() -> Dictionary:
+	var out := {"map_file": map_file, "light": light, "sounds": sounds, "music": music}
+	var start := get_node_or_null(START) as Node3D
+	if start != null:
+		out["start"] = {"position": Space.position_to_game(start.position), "heading": Space.heading_to_game(start.basis)}
+	return out
+
+
+func take_own(changes: Dictionary) -> void:
+	var settings: Dictionary = changes.new_area
+	own = true
+	title = changes.get("names", {}).get("areas", {}).get(str(number), "")
+	light = settings.get("light", light)
+	sounds = int(settings.get("sounds", sounds))
+	music = int(settings.get("music", music))
+	map_file = settings.get("map_file", "")
+	if settings.has("start"):
+		var start := Marker3D.new()
+		start.name = START
+		start.gizmo_extents = Space.EYES
+		start.position = Space.position_to_godot(settings.start.position)
+		start.rotation = Space.heading_to_godot(settings.start.heading)
+		add_child(start)
+		start.owner = self
 
 
 ## Every record's node, wherever in the scene it was put
@@ -100,6 +159,64 @@ func _gather(node: Node, out: Array[Record]) -> void:
 		_gather(child, out)
 
 
+func _ready() -> void:
+	_show_map()
+
+
+func _show_map() -> void:
+	if _map != null:
+		_map.queue_free()
+		_map = null
+	update_configuration_warnings()
+	if not is_node_ready() or own_map() == null:
+		return
+	_map = Node3D.new()
+	add_child(_map, false, INTERNAL_MODE_FRONT)
+	_map.add_child(_drawn(own_map().mesh, MapFile.ORIGIN))
+	if show_walked and own_map().ground != null:
+		_map.add_child(_drawn(_walked_mesh(own_map().ground), Vector3.ZERO))
+
+
+static func _drawn(mesh: Mesh, at: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = at
+	return node
+
+
+static func _walked_mesh(ground: TriangleMesh) -> ArrayMesh:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.2, 0.8, 0.3, 0.35) # (as AreaData's floors)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	for corner in ground.get_faces():
+		surface.add_vertex(corner)
+	surface.generate_normals()
+	return surface.commit()
+
+
+# An area of the disc's has none of these to choose
+func _validate_property(property: Dictionary) -> void:
+	if property.name in ["title", "map_file", "light", "sounds", "music"] and not own:
+		property.usage = PROPERTY_USAGE_NONE
+	elif property.name in ["sounds", "music"]:
+		property.hint = PROPERTY_HINT_ENUM
+		property.hint_string = ",".join(AreaData.areas().map(func(area: Dictionary) -> String:
+				return "%s:%d" % [String(area.title).capitalize().replace(",", " "), area.area]))
+
+
 func _get_configuration_warnings() -> PackedStringArray:
-	var problem := area_data().problem
-	return [] if problem == "" else [problem]
+	var out := PackedStringArray()
+	if area_data().problem != "":
+		out.append(area_data().problem)
+	if own and own_map() == null:
+		out.append("Choose the glTF file its map is made from (Map File).")
+	elif own:
+		out.append_array(own_map().notes)
+		if own_map().problem != "":
+			out.append(own_map().problem)
+	if own and not has_node(START):
+		out.append("Add a Marker3D called Start on the floor where the player comes in, turned as a camera would be.")
+	return out

@@ -8,11 +8,15 @@ const AreaData := preload("area_data.gd")
 const BehaviourFiles := preload("behaviour_files.gd")
 const Game := preload("game.gd")
 const MadeModels := preload("models/made_models.gd")
+const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
 const Record := preload("record.gd")
+const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
 const SHARED_LINE := "Items and Object Kinds (All Areas)"
+## The numbers of areas the disc has none for, and the game's menus have a name's place for
+const FREE_AREAS: Array[int] = [7, 16, 19, 22, 29, 31, 34, 35, 36, 39]
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
 
 var undo: EditorUndoRedoManager
@@ -64,7 +68,7 @@ func show_area(area: Area) -> void:
 	_what.clear()
 	if _area_part.visible:
 		_walked.set_pressed_no_signal(area.show_walked)
-		_list_kinds(area.area_data())
+		_list_kinds(area)
 		count()
 
 
@@ -136,7 +140,12 @@ func _areas_tab() -> Control:
 	_areas.size_flags_vertical = SIZE_EXPAND_FILL
 	_areas.item_activated.connect(func(item: int) -> void: open_area(_areas.get_item_metadata(item)))
 	tab.add_child(_areas)
-	tab.add_child(_button("Open", _open_chosen))
+	var open := HBoxContainer.new()
+	open.add_child(_button("Open", _open_chosen))
+	var add_area := _button("New Area...", _choose_map)
+	add_area.tooltip_text = "Adds an area to the game, with a map made from a glTF file"
+	open.add_child(add_area)
+	tab.add_child(open)
 	var behaviour := _button("Behaviour", edit_behaviour)
 	behaviour.tooltip_text = "Opens the selected creature's, object's or item's script, made first when it has none"
 	tab.add_child(behaviour)
@@ -182,7 +191,7 @@ func _fill_areas() -> void:
 	_areas.clear()
 	if not _all_areas.is_empty() and (_filter.text == "" or SHARED_LINE.containsn(_filter.text)):
 		_areas.set_item_metadata(_areas.add_item(SHARED_LINE), AreaData.SHARED)
-	for area: Dictionary in _all_areas:
+	for area: Dictionary in _all_areas + AreaChanges.own_areas():
 		var line := "%02d  %s" % [area.area, String(area.title).capitalize()]
 		if _filter.text == "" or line.containsn(_filter.text):
 			_areas.set_item_metadata(_areas.add_item(line), int(area.area))
@@ -192,6 +201,38 @@ func _open_chosen() -> void:
 	var chosen := _areas.get_selected_items()
 	if not chosen.is_empty():
 		open_area(_areas.get_item_metadata(chosen[0]))
+
+
+func _choose_map() -> void:
+	_choose_file(EditorFileDialog.FILE_MODE_OPEN_FILE, ["*.glb, *.gltf ; glTF files"], func(file: String) -> void:
+			new_area(ProjectSettings.localize_path(file)))
+
+
+## Adds an area to the mod with a glTF file of the project's as its map, and opens it. -1, and said why, when it cannot be.
+func new_area(map_file: String) -> int:
+	var taken := AreaChanges.own_areas().map(func(area: Dictionary) -> int: return area.area)
+	var free := FREE_AREAS.filter(func(number: int) -> bool: return not taken.has(number))
+	if not map_file.begins_with("res://"):
+		say("Put %s in the project's folder first: the area's map is made from it again when it changes." % map_file.get_file())
+		return -1
+	if free.is_empty():
+		say("The mod has %d areas of its own already: the game has no number for another." % taken.size())
+		return -1
+	var map: MapFile = MapFile.of(map_file)
+	if map.problem != "":
+		say(map.problem)
+		return -1
+	var start: Vector3 = map.floor_near_middle()
+	var changes := {"format": 1, "area": free[0], "new_area": {"map_file": map_file, "light": "tower", "sounds": 17, "music": 17,
+			"start": {"position": Space.position_to_game(start), "heading": 0}}, "names": {"areas": {str(free[0]): "NEW AREA"}}}
+	if not AreaChanges.write(ModFiles.area_file(free[0]), changes) or not (ModFiles.exists() or ModFiles.set_details({})):
+		say("%s cannot be written." % ModFiles.area_file(free[0]))
+		return -1
+	_make_models()
+	_fill_areas()
+	open_area(free[0])
+	say("Area %d is new. Its name, light, sounds and music are in the Inspector; the player comes in at Start." % free[0])
+	return free[0]
 
 
 func _make_scene(number: int, path: String) -> bool:
@@ -218,17 +259,22 @@ func _make_scene(number: int, path: String) -> bool:
 
 # ---- Adding things ---------------------------------------------------------------------------------------------------
 
-# A new thing is a copy of one the area has, so its kinds of creature and object are those there are to add
-func _list_kinds(data: AreaData) -> void:
-	for list: String in ["creatures", "objects"]:
+# A new thing is a copy of one the area has, if there is any: its fields are then as the game has them for such a thing
+func _list_kinds(area: Area) -> void:
+	var data := area.area_data()
+	var others := {"creatures": area.creature_kinds(), "objects": SharedKinds.own_objects() + (data.modelled("object") if area.own else [])}
+	for list: String in others:
 		var kinds := data.first_with(list, "type")
 		for type: int in kinds:
 			_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), data.name_of(list, data.record(list, kinds[type]))],
 					{"list": list, "of": kinds[type], "values": {}})
-	var items := data.first_with("items", "item").values()
-	if not items.is_empty():
-		for item: int in data.named("items"):
-			_add_choice("Item: %s (%d)" % [data.item_name(item), item], {"list": "items", "of": items[0], "values": {"item": item}})
+		for type: int in others[list]:
+			if not kinds.has(type):
+				var title := area.creature_title(type) if list == "creatures" else "Object %d" % type
+				_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), title], {"list": list, "of": Record.ADDED, "values": {"type": type}})
+	var like: int = (data.first_with("items", "item").values() + [Record.ADDED])[0]
+	for item: int in SharedKinds.named_items(data):
+		_add_choice("Item: %s (%d)" % [SharedKinds.item_name(data, item), item], {"list": "items", "of": like, "values": {"item": item}})
 
 
 func _add_choice(text: String, choice: Dictionary) -> void:
@@ -265,10 +311,9 @@ func add_creature_from(area: Area, from: int, type: int, at: Vector3) -> Record:
 			break
 		if here < 0 and kind != null and area.creature_model(number) == null:
 			here = number
-	var original: Array = area.area_data().first_with("creatures", "type").values()
-	if here < 0 or original.is_empty():
-		say("Area %d has 16 kinds of creature already: there is no room for another." % area.number if here < 0
-				else "Area %d has no creatures, so none can be added." % area.number)
+	var like: int = (area.area_data().first_with("creatures", "type").values() + [Record.ADDED])[0]
+	if here < 0:
+		say("Area %d has 16 kinds of creature already: there is no room for another." % area.number)
 		return null
 	var kind := area.kind(here)
 	undo.create_action("Add Kind of Creature", UndoRedo.MERGE_DISABLE, area)
@@ -276,7 +321,7 @@ func add_creature_from(area: Area, from: int, type: int, at: Vector3) -> Record:
 		undo.add_do_property(kind, change[0], change[1])
 		undo.add_undo_property(kind, change[0], kind.get(change[0]))
 	undo.commit_action()
-	var record := add_record(area, {"list": "creatures", "of": original[0], "values": {"type": here}}, at)
+	var record := add_record(area, {"list": "creatures", "of": like, "values": {"type": here}}, at)
 	record.name = "New %s" % area.creature_title(here)
 	return record
 
@@ -321,7 +366,7 @@ func _choose_creature() -> void:
 func _ahead(area: Area) -> Vector3:
 	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
 	var direction := -camera.basis.z.normalized()
-	var distance := area.area_data().distance_along(camera.origin, direction)
+	var distance := area.distance_along(camera.origin, direction)
 	return camera.origin + direction * (distance if distance < REACH else 3.0)
 
 
@@ -340,7 +385,7 @@ func play_here(more: PackedStringArray = []) -> void:
 		more = more + PackedStringArray(["--invincible"])
 	EditorInterface.save_scene()
 	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
-	var down := area.area_data().distance_along(camera.origin, Vector3.DOWN)
+	var down := area.distance_along(camera.origin, Vector3.DOWN)
 	if down == INF:
 		say("There is no floor under the view: move it over one to play there.")
 		return

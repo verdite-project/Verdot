@@ -1,5 +1,6 @@
 ## A glTF file's triangles, and where its points are at any time of its animations (skeletons, moving nodes and blend
 ## shapes alike). Metres, y up, as Godot has them. Needs no scene tree.
+@tool
 extends RefCounted
 
 ## One corner of a triangle: `point` a number into what points_at() gives, `material` into `materials`
@@ -11,6 +12,7 @@ class FaceCorner:
 class Triangle:
 	var corners: Array[FaceCorner] = []
 	var material := 0
+	var node_name := ""
 
 var problem := "" # why the file cannot be used, "" when it can
 var triangles: Array[Triangle] = [] # clockwise from the front, as Godot's are
@@ -66,12 +68,16 @@ func points_at(animation: int, time_s: float) -> PackedVector3Array:
 func as_mesh() -> ArrayMesh:
 	if problem != "":
 		return null
-	var points := points_at(-1 if animations.is_empty() else 0, 0.0)
+	return mesh_of(triangles, points_at(-1 if animations.is_empty() else 0, 0.0))
+
+
+## Some of its triangles, with points_at()'s points
+func mesh_of(some: Array[Triangle], points: PackedVector3Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for number in materials.size():
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for triangle in triangles:
+		for triangle in some:
 			if triangle.material == number:
 				for corner in triangle.corners:
 					surface.set_normal(corner.normal)
@@ -108,11 +114,11 @@ func _add_part(node: Node3D) -> void:
 		part.weights_now = PackedFloat32Array()
 		part.weights_now.resize(part.shapes.size())
 		_add_triangles(arrays, node.get_surface_override_material(surface) if node is MeshInstance3D else null,
-				mesh.surface_get_material(surface))
+				mesh.surface_get_material(surface), node.name)
 		_parts.append(part)
 
 
-func _add_triangles(arrays: Array, override: Material, own: Material) -> void:
+func _add_triangles(arrays: Array, override: Material, own: Material, node_name: String) -> void:
 	var first := 0
 	for part in _parts:
 		first += part.points.size()
@@ -125,6 +131,7 @@ func _add_triangles(arrays: Array, override: Material, own: Material) -> void:
 	for at in range(0, indices.size() - 2, 3):
 		var triangle := Triangle.new()
 		triangle.material = materials.find(material)
+		triangle.node_name = node_name
 		var flat := (points[indices[at + 2]] - points[indices[at]]).cross(points[indices[at + 1]] - points[indices[at]]).normalized()
 		for i in 3:
 			var corner := FaceCorner.new()

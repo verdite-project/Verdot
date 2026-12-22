@@ -1,19 +1,21 @@
-## The members of the disc's archives the mod's models and icons are made into, and of which file each is made:
+## The members of the disc's archives the mod's models, icons and maps are made into, and of which file each is made:
 ## made_models.json in the mod says it, so that one no longer wanted is taken away, and none is made again that has not changed.
 @tool
 extends RefCounted
 
+const AREAS := "files/COM/FDAT.T"
 const IconFile := preload("icon_file.gd")
+const MapFile := preload("../map_making/map_file.gd")
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
 const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
 const HELD := "held"
-const VERSION := 3 # of what model_file.gd makes: a new one makes them all again
+const VERSION := 3 # of what is made from the files: a new one makes them all again
 
 
-## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file"); what is wrong or not as in the file goes in `notes`.
+## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file", a new area's "map_file"); what is wrong or not as in the file goes in `notes`.
 static func update(notes: PackedStringArray) -> void:
 	var before := _read(ModFiles.folder().path_join(LIST))
 	var wanted := _wanted()
@@ -47,7 +49,9 @@ static func all_of(file: String) -> PackedStringArray:
 	if file.begins_with(HELD):
 		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
-	if file.begins_with(OBJECTS):
+	if file.begins_with(AREAS):
+		after = [0, 3, 4, 5] # (Zeptar has the lists between them)
+	elif file.begins_with(OBJECTS):
 		after = [0, 2] # (an object's second is its sounds)
 	elif file.begins_with(ICONS):
 		after = IconFile.SIZES.keys()
@@ -56,12 +60,12 @@ static func all_of(file: String) -> PackedStringArray:
 
 
 static func _make(file: String, wanted: Dictionary, notes: PackedStringArray) -> bool:
-	var from: RefCounted = IconFile.new(wanted.source) if wanted.kind == null else ModelFile.new(wanted.source, wanted.kind)
+	var from: RefCounted = wanted.read.call(wanted.source)
 	notes.append_array(from.notes)
 	if from.problem != "":
 		notes.append(from.problem)
 		return false
-	var contents: Array = from.pictures.values() if wanted.kind == null else [from.model, from.textures]
+	var contents: Array = from.contents()
 	var into := all_of(file)
 	for i in into.size():
 		if not _write(into[i], contents[i]):
@@ -70,34 +74,48 @@ static func _make(file: String, wanted: Dictionary, notes: PackedStringArray) ->
 	return true
 
 
-# The first file in the mod -> {source, kind: ModelFile's, null for an icon}
+# How each sort of file is read: what comes of it has a `problem`, `notes` and contents(), one for each of all_of()
+static func _model_of(kind: Dictionary) -> Callable:
+	return func(path: String) -> RefCounted: return ModelFile.new(path, kind)
+
+
+static func _icon(path: String) -> RefCounted:
+	return IconFile.new(path)
+
+
+# The first file in the mod -> {source, read}
 static func _wanted() -> Dictionary:
 	const ITEM_MEMBERS := 2
 	const OBJECT_MEMBERS := 3
 	const CREATURE_MEMBERS := 5
+	const AREA_MEMBERS := 10
 	var out := {}
 	var shared: Dictionary = _read(ModFiles.area_file(ModFiles.SHARED)).get("changed", {})
 	var items: Dictionary = shared.get("item_types", {})
 	var objects: Dictionary = shared.get("object_types", {})
 	for type: String in objects:
 		if objects[type].has("model_file"):
-			out["%s/%04d.bin" % [OBJECTS, int(type) * OBJECT_MEMBERS]] = {"source": objects[type].model_file, "kind": ModelFile.OBJECT}
+			out["%s/%04d.bin" % [OBJECTS, int(type) * OBJECT_MEMBERS]] = {"source": objects[type].model_file, "read": _model_of(ModelFile.OBJECT)}
 	for item: String in items:
 		var record: Dictionary = items[item]
 		if record.has("held_file"):
-			out["%s/%04d.bin" % [HELD, int(item)]] = {"source": record.held_file, "kind": ModelFile.HELD}
+			out["%s/%04d.bin" % [HELD, int(item)]] = {"source": record.held_file, "read": _model_of(ModelFile.HELD)}
 		if record.has("model_file") and int(record.get("model", -1)) >= 0:
-			out["files/COM/ITEM.T/%04d.bin" % (int(record.model) * ITEM_MEMBERS)] = {"source": record.model_file, "kind": ModelFile.ITEM}
+			out["files/COM/ITEM.T/%04d.bin" % (int(record.model) * ITEM_MEMBERS)] = {"source": record.model_file, "read": _model_of(ModelFile.ITEM)}
 		if record.has("icon_file") and int(record.get("icon", -1)) >= 0:
-			out["%s/%04d.bin" % [ICONS, int(record.icon)]] = {"source": record.icon_file, "kind": null}
+			out["%s/%04d.bin" % [ICONS, int(record.icon)]] = {"source": record.icon_file, "read": _icon}
 	var maps := ModFiles.folder().path_join("maps")
 	for file in DirAccess.get_files_at(maps) if DirAccess.dir_exists_absolute(maps) else PackedStringArray():
 		var area := int(file.get_basename())
-		var types: Dictionary = _read(maps.path_join(file)).get("changed", {}).get("creature_types", {})
+		var changes := _read(maps.path_join(file))
+		var map: String = changes.get("new_area", {}).get("map_file", "")
+		if map != "":
+			out["%s/%04d.bin" % [AREAS, area * AREA_MEMBERS + 1]] = {"source": map, "read": MapFile.of}
+		var types: Dictionary = changes.get("changed", {}).get("creature_types", {})
 		for type: String in types:
 			if types[type].has("model_file"):
 				out["files/CHR%d/M%02d.T/%04d.bin" % [area / 10, area, int(type) * CREATURE_MEMBERS]] = \
-						{"source": types[type].model_file, "kind": ModelFile.CREATURE}
+						{"source": types[type].model_file, "read": _model_of(ModelFile.CREATURE)}
 	return out
 
 

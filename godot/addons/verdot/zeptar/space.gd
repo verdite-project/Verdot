@@ -46,6 +46,10 @@ static func heading_to_game(camera: Basis) -> int:
 	return _units(camera.get_euler().y)
 
 
+static func heading_to_godot(heading: float) -> Vector3:
+	return Vector3(0, _radians(heading), 0)
+
+
 static func _radians(units: float) -> float:
 	return units * TAU / TURN
 

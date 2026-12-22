@@ -7,12 +7,14 @@ const Area := preload("res://addons/verdot/zeptar/area.gd")
 const AreaChanges := preload("res://addons/verdot/zeptar/area_changes.gd")
 const Dock := preload("res://addons/verdot/zeptar/dock.gd")
 const Figure := preload("make_figure.gd")
+const MadeMap := preload("make_map.gd")
 const Game := preload("res://addons/verdot/zeptar/game.gd")
 const ModelFile := preload("res://addons/verdot/zeptar/models/model_file.gd")
 const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
 const Record := preload("res://addons/verdot/zeptar/record.gd")
 const Space := preload("res://addons/verdot/zeptar/space.gd")
 const PLAY_S := 40.0
+const MAP := "res://models/hall.glb"
 const FIGURE := "res://models/figure.glb"
 
 var _failed := 0
@@ -39,6 +41,7 @@ func _run() -> void:
 	await _borrowed(dock)
 	await _scripts(dock)
 	await _play(dock)
+	await _own_area(dock)
 	await _package(dock)
 	print("%d of %d failed" % [_failed, _checked])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -120,11 +123,7 @@ func _changed(dock: Dock) -> void:
 	twin.owner = area
 	twin.position += Vector3(1, 0, 0)
 	_check("a duplicate is a new one", twin.index == Record.ADDED and twin.copy_of == 48)
-	var choice := {}
-	for item in dock._what.item_count:
-		if dock._what.get_item_text(item).begins_with("Item: SHORT SWORD (0)"):
-			choice = dock._what.get_item_metadata(item)
-	var sword := dock.add_record(area, choice, maid.position + Vector3(0, 0, 1))
+	var sword := dock.add_record(area, _choice(dock, "Item: SHORT SWORD (0)"), maid.position + Vector3(0, 0, 1))
 	await _frames(3)
 	_check("an item is added", sword.get_parent().name == "Items" and sword.all_values().item == 0)
 	EditorInterface.save_scene()
@@ -289,6 +288,68 @@ func _play(dock: Dock) -> void:
 	_check("  and its scripts", "\n".join(said).contains("[scripts] OBLID came"))
 	print("\n".join(said))
 	dock.game.stop()
+
+
+# An area the game does not have, with a map of the test's own, things in it, and the game played there
+func _own_area(dock: Dock) -> void:
+	_check("a map is made", MadeMap.write(MAP) == OK)
+	var number := dock.new_area(MAP)
+	await _frames(5)
+	var area := dock.current_area()
+	_check("  and an area with it", number == 7 and area.own and area.number == 7 and area._map != null)
+	_check("  in the dock's list", range(dock._areas.item_count).any(func(item: int) -> bool: return dock._areas.get_item_metadata(item) == 7))
+	var start := area.get_node("Start") as Marker3D
+	_check("  the player comes in on its floor", absf(area.distance_along(start.position + Vector3.UP, Vector3.DOWN) - 1.0) < 0.01)
+	var of_the_disc := AreaChanges.scene_of(17, {})
+	_check("  its settings are in the Inspector, and none in an area of the disc's", _has_setting(area, "map_file")
+			and not _has_setting(of_the_disc, "map_file"))
+	of_the_disc.free()
+	area.title = "MADE UP HALL"
+	var floor := start.position
+	var chest := dock.add_record(area, _choice(dock, "Object: Object 0"), floor + Vector3(1, 0, -3))
+	var sword := dock.add_record(area, _choice(dock, "Item: SHORT SWORD (0)"), floor + Vector3(-1, 0, -3))
+	var guardian := dock.add_creature_from(area, 1, 10, floor + Vector3(4, 0, -4.5))
+	await _frames(3)
+	_check("  things are put in it", chest._visual is MeshInstance3D and sword._visual is MeshInstance3D and guardian.title() == "GUARDIAN"
+			and guardian._visual is MeshInstance3D)
+	EditorInterface.save_scene()
+	await _frames(2)
+	var json := AreaChanges.read(ModFiles.area_file(7))
+	_check("  and all is in the mod", json.new_area.map_file == MAP and json.names.areas == {"7": "MADE UP HALL"} and json.added.objects[0].type == 0.0
+			and json.added.creatures[0].size() == 2 and json.added.items[0].item == 0.0 and json.changed.creature_types.values()[0].from_area == 1.0)
+	_check("  with its map", [71, 74, 75, 76].all(func(member: int) -> bool:
+			return FileAccess.file_exists(ModFiles.folder() + "/files/COM/FDAT.T/%04d.bin" % member)))
+	var again := AreaChanges.scene_of(7, json)
+	_check("  made again from the mod, the same", AreaChanges._whole(AreaChanges.of_scene(again, PackedStringArray())) == AreaChanges._whole(json))
+	again.free()
+	dock.new_area(MAP)
+	await _frames(5)
+	_check("  another has the next free number", dock.current_area().number == 16)
+	dock.open_area(7)
+	await _frames(5)
+	var said := PackedStringArray()
+	dock.game.told.connect(func(line: String) -> void: said.append(line), CONNECT_DEFERRED)
+	EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform = Transform3D(Basis.IDENTITY, floor + Vector3.UP * 1.5)
+	dock.play_here(["--headless", "--no-audio", "--max-vblanks", "600"])
+	var end := Time.get_ticks_msec() + PLAY_S * 1000
+	while dock.game.is_running() and Time.get_ticks_msec() < end:
+		await _frames(1)
+	await _frames(3)
+	var all := "\n".join(said)
+	_check("  and the game is played there", all.contains("Teleported: area 7 at") and all.contains("area 7 is new") and not all.contains("left out"))
+	print(all)
+	dock.game.stop()
+
+
+func _has_setting(area: Area, named: String) -> bool:
+	return area.get_property_list().any(func(p: Dictionary) -> bool: return p.name == named and p.usage & PROPERTY_USAGE_EDITOR)
+
+
+func _choice(dock: Dock, text: String) -> Dictionary:
+	for item in dock._what.item_count:
+		if dock._what.get_item_text(item).begins_with(text):
+			return dock._what.get_item_metadata(item)
+	return {}
 
 
 # The mod as one file: Zeptar installs it from a mods folder of its own and runs its script

@@ -44,8 +44,8 @@ func set_up(data: AreaData, in_list: String, number: int) -> void:
 	name = "%s %d" % [data.name_of(list, disc_values_in(data), number), number]
 
 
-## Makes it a new thing, a copy of the disc's number `of`
-func set_up_added(data: AreaData, in_list: String, of: int) -> void:
+## Makes it a new thing, a copy of the disc's number `of`; ADDED: of none
+func set_up_added(data: AreaData, in_list: String, of := ADDED) -> void:
 	list = in_list
 	index = ADDED
 	copy_of = of
@@ -76,7 +76,14 @@ func disc_values() -> Dictionary:
 
 
 func disc_values_in(data: AreaData) -> Dictionary:
+	if data.problem == "" and is_plain():
+		return data.plain(list)
 	return data.record(list, copy_of if copy_of != ADDED else index) if data.problem == "" else {}
+
+
+## Whether it is a new thing that is a copy of none
+func is_plain() -> bool:
+	return index == ADDED and copy_of == ADDED
 
 
 ## Every field, changed or not
@@ -287,7 +294,7 @@ func _get(property: StringName) -> Variant:
 	if data == null or data.problem != "" or list == "":
 		return null
 	if property == &"what":
-		var number := "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
+		var number := "new" if is_plain() else "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
 		return "%s (%s)" % [title(), number]
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		return behaviour

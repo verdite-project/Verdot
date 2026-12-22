@@ -13,6 +13,11 @@ var notes := PackedStringArray()
 var pictures := {} ## a key of SIZES -> the file's bytes
 
 
+## In the order of SIZES
+func contents() -> Array:
+	return pictures.values()
+
+
 func _init(path: String) -> void:
 	var image := Image.load_from_file(path) if FileAccess.file_exists(path) else null
 	if image == null or image.is_empty():

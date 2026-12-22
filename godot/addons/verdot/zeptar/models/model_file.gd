@@ -40,6 +40,11 @@ var _poses: Array[PackedVector3Array] = [] # the model's points; the first is ho
 var _clips := {} # number -> the numbers of its poses in order
 
 
+## The model and its picture
+func contents() -> Array:
+	return [model, textures]
+
+
 func _init(path: String, kind: Dictionary) -> void:
 	_mesh = PosedMesh.new(ProjectSettings.globalize_path(path))
 	problem = _mesh.problem

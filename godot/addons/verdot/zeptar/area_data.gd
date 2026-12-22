@@ -71,6 +71,23 @@ func record(list: String, index: int) -> Dictionary:
 	return _json.lists[list].records[index] if has(list, index) else {}
 
 
+## A thing with nothing special about it, for one that is a copy of none: as Zeptar begins it (Area::begin)
+func plain(list: String) -> Dictionary:
+	var out := {}
+	for field: String in fields(list):
+		var count := int(fields(list)[field].count)
+		out[field] = 0
+		if count > 1:
+			out[field] = []
+			out[field].resize(count)
+			out[field].fill(0)
+	out["position"] = [0, 0, 0]
+	if list == "creatures":
+		out.spawn_chance = 100
+		out.drop_items = [NOTHING, NOTHING, NOTHING]
+	return out
+
+
 ## Field name -> {type, count}
 func fields(list: String) -> Dictionary:
 	return _json.lists[list].fields
@@ -147,6 +164,18 @@ func model_name(list: String, values: Dictionary) -> String:
 		"items":
 			return "item_%d" % record("item_types", int(values.item)).get("model", -1)
 	return ""
+
+
+## The numbers of the kinds ("object", "creature", "item") there is a model of here
+func modelled(kind: String) -> Array:
+	return _models.keys().filter(func(node: String) -> bool: return node.begins_with(kind + "_")).map(
+			func(node: String) -> int: return int(node.get_slice("_", 1)))
+
+
+## The disc's areas: [{area, title}]
+static func areas() -> Array:
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(CACHE + "/areas.json")) if FileAccess.file_exists(CACHE + "/areas.json") else null
+	return read if read is Array else []
 
 
 ## null when there is no such model

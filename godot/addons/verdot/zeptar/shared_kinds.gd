@@ -23,6 +23,13 @@ static func named_items(data: AreaData) -> Array:
 	return out
 
 
+## The kinds of object that are drawn with a model of the mod's
+static func own_objects() -> Array:
+	var kinds: Dictionary = _changes().get("changed", {}).get("object_types", {})
+	return kinds.keys().filter(func(kind: String) -> bool: return kinds[kind].has("model_file")).map(
+			func(kind: String) -> int: return int(kind))
+
+
 ## What an item or an object is drawn with; null when it has no model
 static func mesh(data: AreaData, list: String, values: Dictionary) -> Mesh:
 	var kinds := "item_types" if list == "items" else "object_types"

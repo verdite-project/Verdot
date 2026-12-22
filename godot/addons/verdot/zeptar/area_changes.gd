@@ -20,6 +20,8 @@ static func scene_of(area: int, changes: Dictionary) -> Area:
 		root.free()
 		return null
 	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Objects"
+	if changes.has("new_area"):
+		root.take_own(changes)
 	for list: String in data.edited_lists():
 		var folder := Node3D.new()
 		folder.name = Area.FOLDERS[list]
@@ -43,7 +45,10 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 			notes.append("%s: its script is not in the mod's folder, %s, so it is left out." % [record.name, ModFiles.folder()])
 			difference.erase("behaviour")
 		if record.index == Record.ADDED:
-			difference["copy_of"] = record.copy_of
+			if record.is_plain():
+				difference.merge(_whole_of(root, record))
+			else:
+				difference["copy_of"] = record.copy_of
 			added.get_or_add(record.list, []).append(difference)
 			continue
 		seen[[record.list, record.index]] = true
@@ -65,6 +70,10 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	if root.number != AreaData.SHARED:
 		out["area"] = root.number
 	var empty := out.size()
+	if root.own:
+		out["new_area"] = root.own_settings()
+		if root.title != "":
+			names["areas"] = {str(root.number): root.title}
 	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
@@ -93,7 +102,19 @@ static func with_other_names(changes: Dictionary, before: Dictionary) -> Diction
 	if others.is_empty():
 		return changes
 	var out := {"format": 1}.merged(changes, true)
-	out["names"] = others.merged(changes.get("names", {}))
+	out["names"] = others.merged(changes.get("names", {}), true)
+	return out
+
+
+## The areas the mod adds to the game's: [{area, title}]
+static func own_areas() -> Array:
+	var out := []
+	var folder := ModFiles.folder().path_join("maps")
+	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray():
+		var changes := read(folder.path_join(file))
+		if changes.has("new_area"):
+			var number := int(file.get_basename())
+			out.append({"area": number, "title": changes.get("names", {}).get("areas", {}).get(str(number), "")})
 	return out
 
 
@@ -134,6 +155,15 @@ static func difference_of(root: Node3D, record: Record) -> Dictionary:
 	return out
 
 
+# What Zeptar must know of a thing that is a copy of none, though it be 0
+static func _whole_of(root: Node3D, record: Record) -> Dictionary:
+	var out := {"position": Space.position_to_game(place_in(root, record).origin)}
+	for field: String in ["type", "item"]:
+		if record.all_values().has(field):
+			out[field] = record.all_values()[field]
+	return out
+
+
 ## Where it is in the area, through whatever it was put under
 static func place_in(root: Node3D, node: Node3D) -> Transform3D:
 	var place := node.transform
@@ -168,9 +198,9 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 		record.take(data, given)
 		_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):
-		if data.has(list, int(addition.get("copy_of", -1))):
+		if not addition.has("copy_of") or data.has(list, int(addition.copy_of)):
 			var record := Record.new()
-			record.set_up_added(data, list, int(addition.copy_of))
+			record.set_up_added(data, list, int(addition.get("copy_of", Record.ADDED)))
 			record.take(data, addition)
 			_put(record, folder)
 

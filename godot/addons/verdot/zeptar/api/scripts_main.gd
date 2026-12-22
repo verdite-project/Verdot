@@ -20,6 +20,7 @@ var _mods := {} # mod id -> its script's path, "" none
 var _given := {} # list -> {area -> {number -> [mod, script's path]}}: the records with a behaviour
 var _of_mod: Array[ZeptarModBehavior] = []
 var _of_item := {} # item -> its behaviour
+var _of_magic := {} # magic -> its behaviour
 var _of_object := {} # object's number -> its behaviour
 var _of_creature := {} # handle -> its behaviours, for each creature in play: the creature's own and its kind's
 var _in_play := {} # handle -> [place, type], to make its behaviours again on a reload
@@ -93,7 +94,7 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 			_tell(_one(_of_item, a), "on_picked_up", [])
 			_tell(_of_mod, "on_item_picked_up", [a])
 		PLAYER_HURT: answer = _player_hurt(a)
-		CREATURE_HURT: answer = _creature_hurt(a, b, c != 0)
+		CREATURE_HURT: answer = _creature_hurt(a, b, c)
 		CREATURE_KILLED:
 			_tell(_of_creature.get(a, []), "on_death", [])
 			_tell(_of_mod, "on_creature_killed", [ZeptarCreature.new(a)])
@@ -105,7 +106,7 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 			_of_creature.erase(a)
 			_in_play.erase(a)
 		CREATURE_CHOOSING: _tell(_of_creature.get(a, []), "on_choose", [])
-		MAGIC_CAST: _tell(_of_mod, "on_magic_cast", [a])
+		MAGIC_CAST: answer = _magic_cast(a, b)
 		OBJECT_USED:
 			_tell(_one(_of_object, a), "on_use", [])
 			_tell(_of_mod, "on_object_used", [ZeptarObject.new(a)])
@@ -173,6 +174,7 @@ func _drop_behaviours() -> void:
 	_waits.clear()
 	_of_mod.clear()
 	_of_item.clear()
+	_of_magic.clear()
 	_of_object.clear()
 	_of_creature.clear()
 
@@ -191,6 +193,12 @@ func _make_behaviours() -> void:
 		if made != null:
 			made.item = number
 			_of_item[number] = made
+	var magics: Dictionary = _given.get("magic", {}).get(NO_AREA, {})
+	for number: int in magics:
+		var made := _made(magics[number][0], magics[number][1], ZeptarMagicBehavior) as ZeptarMagicBehavior
+		if made != null:
+			made.magic = number
+			_of_magic[number] = made
 	var objects: Dictionary = _given.get("objects", {})
 	for area: int in objects:
 		for number: int in objects[area]:
@@ -250,7 +258,7 @@ func _scripts() -> PackedStringArray:
 
 # Those that are there all the time: not creatures'
 func _lasting() -> Array:
-	return _of_mod + _of_item.values() + _of_object.values()
+	return _of_mod + _of_item.values() + _of_magic.values() + _of_object.values()
 
 
 func _one(from: Dictionary, key: int) -> Array:
@@ -267,6 +275,7 @@ func _frame(seconds: float) -> void:
 			waiting.done.emit()
 	_tell(_of_mod, "on_frame", [seconds])
 	_tell(_of_item.values(), "on_frame", [seconds])
+	_tell(_of_magic.values(), "on_frame", [seconds])
 	for number: int in _of_object:
 		if number / 256 == _area:
 			_tell([_of_object[number]], "on_frame", [seconds])
@@ -284,6 +293,15 @@ func _item_used(item: int, result: int) -> int:
 	return 1 if use.used_up else 2
 
 
+func _magic_cast(magic: int, cost: int) -> int:
+	var cast := ZeptarCast.new()
+	cast.magic = magic
+	cast.cost = cost
+	_tell(_one(_of_magic, magic), "on_cast", [cast])
+	_tell(_of_mod, "on_magic_cast", [cast])
+	return cast.cost
+
+
 func _player_hurt(damage: int) -> int:
 	var hit := _hit(damage)
 	var worn := []
@@ -297,11 +315,12 @@ func _player_hurt(damage: int) -> int:
 	return hit.damage
 
 
-func _creature_hurt(handle: int, damage: int, by_magic: bool) -> int:
+func _creature_hurt(handle: int, damage: int, magic: int) -> int:
 	var hit := _hit(damage)
 	hit.creature = ZeptarCreature.new(handle)
-	hit.by_magic = by_magic
+	hit.magic = magic
 	_tell(_one(_of_item, hit.weapon), "on_hit", [hit])
+	_tell(_one(_of_magic, magic), "on_hit", [hit])
 	_tell(_of_mod, "on_creature_hurt", [hit])
 	_tell(_of_creature.get(handle, []), "on_hurt", [hit])
 	return hit.damage

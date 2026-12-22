@@ -35,6 +35,7 @@ static func missing() -> String:
 
 ## [{area, title}], every area there is; [] with the problem in `problems`
 static func areas(problems: PackedStringArray) -> Array:
+	_forget_older_exports()
 	if not FileAccess.file_exists(AreaData.CACHE + "/areas.json") and not _export("list", AreaData.CACHE, problems):
 		return []
 	return AreaData.areas()
@@ -43,6 +44,13 @@ static func areas(problems: PackedStringArray) -> Array:
 ## Takes an area from the disc, unless it was before
 static func export_area(area: int, problems: PackedStringArray) -> bool:
 	return AreaData.is_exported(area) or _export(str(area), AreaData.folder_of(area), problems)
+
+
+# Another Zeptar may take more from the disc: what one before the chosen took is taken again
+static func _forget_older_exports() -> void:
+	var taken := FileAccess.get_modified_time(AreaData.CACHE + "/areas.json") if FileAccess.file_exists(AreaData.CACHE + "/areas.json") else 0
+	if taken != 0 and FileAccess.file_exists(path(PROGRAM)) and FileAccess.get_modified_time(path(PROGRAM)) > taken:
+		forget_exports()
 
 
 ## Forgets what was taken from the disc (another disc or program was chosen)

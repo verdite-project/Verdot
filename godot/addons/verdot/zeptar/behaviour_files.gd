@@ -10,6 +10,7 @@ const Record := preload("record.gd")
 const STARTS := {
 	"ZeptarModBehavior": "func on_area_entered(area: int) -> void:\n\tgame.notice(\"Welcome to %s\" % game.area_name(area))\n",
 	"ZeptarItemBehavior": "# A carried item's; on_hit is a weapon's, on_player_hurt a worn one's\nfunc on_use(_use: ZeptarUse) -> void:\n\tpass\n",
+	"ZeptarMagicBehavior": "func on_cast(_cast: ZeptarCast) -> void:\n\tpass\n\n\nfunc on_hit(_hit: ZeptarHit) -> void:\n\tpass\n",
 	"ZeptarCreatureBehavior": "func on_spawn() -> void:\n\tpass\n\n\nfunc on_hurt(_hit: ZeptarHit) -> void:\n\tpass\n\n\nfunc on_death() -> void:\n\tpass\n",
 	"ZeptarObjectBehavior": "func on_use() -> void:\n\tpass\n",
 }

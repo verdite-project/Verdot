@@ -14,6 +14,10 @@ static func item_name(data: AreaData, item: int) -> String:
 	return _changes().get("names", {}).get("items", {}).get(str(item), data.item_name(item))
 
 
+static func magic_name(data: AreaData, magic: int) -> String:
+	return _changes().get("names", {}).get("magic", {}).get(str(magic), data.magic_name(magic))
+
+
 ## Every number the disc or the mod has a name for
 static func named_items(data: AreaData) -> Array:
 	var out := data.named("items")

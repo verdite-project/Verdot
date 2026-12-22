@@ -64,6 +64,8 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 			difference["held_file"] = record.held_file
 		if record.icon_file != "":
 			difference["icon_file"] = record.icon_file
+		if record.spells != [Record.ADDED]:
+			difference["spells"] = record.spells
 		for text: String in record.texts:
 			names.get_or_add(text, {})[str(record.index)] = record.texts[text]
 		if not difference.is_empty():
@@ -196,9 +198,9 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 		var given: Dictionary = changed.get(str(index), {})
 		record.copy_of = int(given.get("copy_of", Record.ADDED))
 		record.from_area = int(given.get("from_area", Record.ADDED))
-		if list == "item_types":
+		if ["item_types", "magic"].has(list):
 			for text: String in Record.TEXTS:
-				if changes.get("names", {}).get(text, {}).has(str(index)):
+				if (text == "magic") == (list == "magic") and changes.get("names", {}).get(text, {}).has(str(index)):
 					record.texts[text] = changes.names[text][str(index)]
 		record.take(data, given)
 		_put(record, folder)

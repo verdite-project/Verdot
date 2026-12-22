@@ -33,8 +33,8 @@ func on_player_hurt(_hit: ZeptarHit) -> void:
 	pass
 
 
-## The player cast magic, by its number (0 to 17: the game's spells)
-func on_magic_cast(_magic: int) -> void:
+## The player casts magic. cast.cost is the magic points it is about to take, and may be changed.
+func on_magic_cast(_cast: ZeptarCast) -> void:
 	pass
 
 

@@ -14,23 +14,25 @@ const MODEL_FIELDS := {"item_types": "model", "creature_types": "vram_tag_count"
 const DRAWN: Array[String] = ["item_types", "object_types", "creature_types"]     # can be drawn with a glTF file
 const STARTING: Array[String] = ["item_types", "object_types"] # can start as a copy of another
 ## Shown in the Inspector, by what the mod's names call them
-const TEXTS := {"items": "item_name", "descriptions": "item_description"}
+const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
 const ModFiles := preload("mod_files.gd")
 const SharedKinds := preload("shared_kinds.gd")
 ## What each list's behaviour extends; other lists have none
 const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "ZeptarCreatureBehavior",
-		"objects": "ZeptarObjectBehavior", "item_types": "ZeptarItemBehavior"}
+		"objects": "ZeptarObjectBehavior", "item_types": "ZeptarItemBehavior", "magic": "ZeptarMagicBehavior"}
+const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 
 @export_storage var list := ""
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
-@export_storage var texts := {}      ## (an item's kind) "items" or "descriptions" -> what the mod calls it
+@export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
 @export_storage var held_file := "" ## (an item's kind) the glTF file it is in the player's hand; "" the game's own model
 @export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
+@export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number; [ADDED]: the disc's
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
 var _visual: Node3D
@@ -66,6 +68,8 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	model_file = changes.get("model_file", model_file)
 	held_file = changes.get("held_file", held_file)
 	icon_file = changes.get("icon_file", icon_file)
+	if changes.has("spells"):
+		spells = changes.spells.map(func(magic: float) -> int: return int(magic))
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -91,13 +95,18 @@ func all_values() -> Dictionary:
 	return disc_values().merged(values, true)
 
 
+## The magics a ring gives, by number
+func all_spells() -> Array:
+	return _data().spells(index) if spells == [ADDED] else spells
+
+
 ## What it is, by the mod's own name for it if there is one
 func title() -> String:
 	if list == "creatures":
 		return _area().creature_title(int(all_values().type))
 	if list == "items":
 		return SharedKinds.item_name(_data(), int(all_values().item))
-	return texts.get("items", _data().name_of(list, all_values(), index))
+	return texts.get(list if list == "magic" else "items", _data().name_of(list, all_values(), index))
 
 
 func can_move() -> bool:
@@ -211,7 +220,7 @@ func _get_property_list() -> Array[Dictionary]:
 	if data == null or data.problem != "" or list == "":
 		return out
 	out.append({"name": "what", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY})
-	if BEHAVIOURS.has(list):
+	if _can_have_script():
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.gd"})
 	if DRAWN.has(list):
@@ -222,6 +231,10 @@ func _get_property_list() -> Array[Dictionary]:
 				"hint_string": "*.glb,*.gltf"})
 		out.append({"name": "menu_picture", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.png,*.webp,*.jpg"})
+	if list == "item_types" and data.is_ring(index):
+		out.append({"name": "gives_magic", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FLAGS,
+				"hint_string": ",".join(data.named("magic").map(func(magic: int) -> String:
+						return "%s:%d" % [SharedKinds.magic_name(data, magic), 1 << magic]))})
 	for text in _texts():
 		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
 				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
@@ -241,9 +254,24 @@ func _kinds_to_start_from(data: AreaData) -> Array:
 
 # Which of TEXTS it has
 func _texts() -> Array:
+	if list == "magic":
+		return ["magic"] if _data().named("magic").has(index) else []
 	if list != "item_types":
 		return []
 	return ["items", "descriptions"] if index >= FIRST_DESCRIBED else ["items"]
+
+
+func _disc_text(text: String) -> String:
+	return "" if text == "descriptions" else _data().name_of(list, {}, index)
+
+
+func _can_have_script() -> bool:
+	return BEHAVIOURS.has(list) and (list != "magic" or index < PLAYERS_MAGIC)
+
+
+# The magics a ring gives, a bit each
+static func _bits(magics: Array) -> int:
+	return magics.reduce(func(bits: int, magic: int) -> int: return bits | 1 << magic, 0)
 
 
 static func _choice(title_of: String, number: int) -> String:
@@ -296,7 +324,7 @@ func _get(property: StringName) -> Variant:
 	if property == &"what":
 		var number := "new" if is_plain() else "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
 		return "%s (%s)" % [title(), number]
-	if property == &"script_file" and BEHAVIOURS.has(list):
+	if property == &"script_file" and _can_have_script():
 		return behaviour
 	if property == &"drawn_with" and DRAWN.has(list):
 		return model_file
@@ -306,14 +334,16 @@ func _get(property: StringName) -> Variant:
 		return held_file
 	if property == &"starts_from" and STARTING.has(list):
 		return copy_of
+	if property == &"gives_magic" and data.is_ring(index):
+		return _bits(all_spells())
 	var text: Variant = TEXTS.find_key(String(property))
 	if text != null and _texts().has(text):
-		return texts.get(text, data.item_name(index) if text == "items" else "")
+		return texts.get(text, _disc_text(text))
 	return _whole(all_values()[String(property)]) if _is_shown(property) else null
 
 
 func _set(property: StringName, value: Variant) -> bool:
-	if property == &"script_file" and BEHAVIOURS.has(list):
+	if property == &"script_file" and _can_have_script():
 		behaviour = value
 		return true
 	if property == &"drawn_with" and DRAWN.has(list):
@@ -325,6 +355,10 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"held_with" and list == "item_types":
 		held_file = value
 		return true
+	if property == &"gives_magic" and list == "item_types" and _data() != null:
+		var magics := range(PLAYERS_MAGIC).filter(func(magic: int) -> bool: return int(value) & 1 << magic)
+		spells = [ADDED] if magics == _data().spells(index) else magics
+		return true
 	if property == &"starts_from" and STARTING.has(list):
 		copy_of = value
 		values = {} # (what was changed was of the one before)
@@ -335,7 +369,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	var text: Variant = TEXTS.find_key(String(property))
 	if text != null and _texts().has(text) and _data() != null:
 		texts = texts.duplicate()
-		if value == "" or (text == "items" and value == _data().item_name(index)):
+		if value == "" or value == _disc_text(text):
 			texts.erase(text)
 		else:
 			texts[text] = value
@@ -383,7 +417,7 @@ func _set_number(field: String, number: int) -> void:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description", &"magic_name", &"gives_magic"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
@@ -391,8 +425,10 @@ func _property_get_revert(property: StringName) -> Variant:
 		return ""
 	if property == &"starts_from":
 		return ADDED
-	if property == &"item_name":
-		return _data().item_name(index)
+	if property == &"item_name" or property == &"magic_name":
+		return _disc_text(TEXTS.find_key(String(property)))
+	if property == &"gives_magic":
+		return _bits(_data().spells(index))
 	if property == &"item_description":
 		return ""
 	return _whole(disc_values()[String(property)]) if _is_shown(property) else null

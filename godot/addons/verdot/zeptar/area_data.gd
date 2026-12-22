@@ -95,7 +95,7 @@ func fields(list: String) -> Dictionary:
 
 ## The lists a scene of it shows
 func edited_lists() -> Array:
-	return ["item_types", "object_types"] if number == SHARED else ["creatures", "objects", "items", "creature_types", "blocks"]
+	return ["item_types", "object_types", "magic"] if number == SHARED else ["creatures", "objects", "items", "creature_types", "blocks"]
 
 
 ## How many of the list the area can hold
@@ -124,6 +124,8 @@ func name_of(list: String, values: Dictionary, index := -1) -> String:
 			return item_name(index)
 		"object_types":
 			return "Object %d" % index
+		"magic":
+			return magic_name(index)
 		"creatures":
 			return creature_type_name(int(values.type))
 		"creature_types":
@@ -147,7 +149,24 @@ func item_name(item: int) -> String:
 	return "None" if item == NOTHING else _json.names.items.get(str(item), "Item %d" % item)
 
 
-## Numbers of the creatures' or items' names, for a choice
+## The player's (0 to 17) have names, some none; after them bows' shots and what creatures attack with
+func magic_name(magic: int) -> String:
+	const FIRST_SHOT := 44
+	const FIRST_OF_CREATURES := 48
+	return _json.names.magic.get(str(magic), "Bow Shot" if magic >= FIRST_SHOT and magic < FIRST_OF_CREATURES
+			else "Creatures' Magic" if magic >= FIRST_OF_CREATURES else "Unused Magic")
+
+
+## The magics (0 to 17) a ring lets the player use; [] for what is no ring
+func spells(item: int) -> Array:
+	return _json.rings.get(str(item), []).map(func(magic: float) -> int: return int(magic))
+
+
+func is_ring(item: int) -> bool:
+	return _json.rings.has(str(item))
+
+
+## Numbers of the creatures', items' or magics' names, for a choice
 func named(what: String) -> Array:
 	return _json.names[what].keys().map(func(key: String) -> int: return int(key))
 

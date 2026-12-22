@@ -9,7 +9,7 @@ const Record := preload("record.gd")
 const Space := preload("space.gd")
 const START := "Start" # the node where the player comes in, looking as a camera does
 const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Items", "creature_types": "Creature Types", "blocks": "Blocks",
-		"item_types": "Items", "object_types": "Object Kinds"}
+		"item_types": "Items", "object_types": "Object Kinds", "magic": "Magic"}
 
 @export_storage var number := AreaData.SHARED
 @export_storage var own := false ## whether the mod adds it to the game's areas; if not, it is the disc's

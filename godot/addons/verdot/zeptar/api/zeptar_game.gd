@@ -35,6 +35,11 @@ func item_name(item: int) -> String:
 	return GameLink.text("item_name", [item])
 
 
+## One of the player's magics' name (0 to 17)
+func magic_name(magic: int) -> String:
+	return GameLink.text("magic_name", [magic])
+
+
 func attribute_name(which: ZeptarPlayer.Attribute) -> String:
 	return GameLink.text("attribute_name", [which])
 
@@ -63,7 +68,7 @@ func creatures() -> Array[ZeptarCreature]:
 
 
 ## Brings the area's creature at `place` in its list into play, where it belongs. False when there is none or it is in
-## play already. Its model may take a moment to load.
+## play already. Its model may take a moment to load. In on_area_entered, wait a second first: the area is still being filled.
 func spawn(place: int) -> bool:
 	return GameLink.yes("spawn", [place])
 

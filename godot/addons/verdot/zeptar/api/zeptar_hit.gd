@@ -9,6 +9,10 @@ var damage := 0:
 	set(to):
 		damage = clampi(to, 0, 32767)
 ## The player's magic, not the weapon
-var by_magic := false
+var by_magic: bool:
+	get:
+		return magic >= 0
+## Which of the player's magics (0 to 17), -1 none
+var magic := -1
 ## The weapon in the right hand then, -1 none
 var weapon := -1

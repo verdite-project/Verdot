@@ -41,6 +41,7 @@ func _run() -> void:
 	await _shared(dock)
 	await _borrowed(dock)
 	await _scripts(dock)
+	_options(dock)
 	await _play(dock)
 	await _own_area(dock)
 	await _package(dock)
@@ -292,6 +293,39 @@ func _scripts(dock: Dock) -> void:
 			"extends ZeptarCreatureBehavior\n\n\nfunc on_spawn() -> void:\n\tgame.log(\"%s came\" % creature.name)\n")
 
 
+# Settings and keys made in the Mod tab, for the mod's script
+func _options(dock: Dock) -> void:
+	var options := dock.options
+	ModFiles.set_details({"settings": [{"key": "size", "type": "choice", "choices": ["Small", "Large"], "default": 1, "note": "kept"}]})
+	options.show_details(ModFiles.details())
+	_check("a mod's settings are shown", options.made().settings == [{"key": "size", "type": "choice", "choices": ["Small", "Large"],
+			"default": 1, "note": "kept", "label": "", "help": ""}] and not options.changed)
+	for button: Button in options.find_children("*", "Button", false, false):
+		button.pressed.emit()
+	var speed: Node = options._settings.get_child(1)
+	for named: Array in [["key", "speed"], ["label", "Speed"], ["min", "1"], ["max", "3"], ["default", "7"]]:
+		speed.boxes[named[0]].text = named[1]
+	speed.type.select(2)
+	speed.type.item_selected.emit(2)
+	_check("  a number's own lines are there, a choice's are not", speed.boxes.max.get_parent().visible
+			and not speed.boxes.choices.get_parent().visible)
+	var key: Node = options._keys.get_child(0)
+	key.boxes.key.text = "size of it"
+	_check("  a name Zeptar would leave out is said", options.problems().size() == 1 and options.problems()[0].contains("size of it"))
+	key.boxes.key.text = "open"
+	key.boxes.default.text = "B"
+	_check("  and nothing else is", options.problems().is_empty() and options.changed)
+	for button: Button in dock.find_children("*", "Button", true, false):
+		if button.text == "Save Details":
+			button.pressed.emit()
+	var now := ModFiles.details()
+	_check("  and all saved in mod.json", now.settings.size() == 2 and now.settings[1].default == 3 and now.settings[1].max == 3
+			and now.settings[0].note == "kept" and now.keys == [{"key": "open", "label": "", "default": "B"}]
+			and now.game == "zeptar" and now.script == "scripts/main.gd" and not options.changed)
+	FileAccess.open(ModFiles.folder() + "/scripts/main.gd", FileAccess.WRITE).store_string(
+			"extends ZeptarModBehavior\n\n\nfunc on_loaded() -> void:\n\tgame.log(\"speed %d, open %s\" % [setting(\"speed\"), key_bound(\"open\")])\n")
+
+
 # Zeptar starts at the view with the mod, without a window, and says so
 func _play(dock: Dock) -> void:
 	var said := PackedStringArray()
@@ -307,6 +341,7 @@ func _play(dock: Dock) -> void:
 	_check("  where the view is, on the floor", "\n".join(said).contains("Teleported: area 17 at 316720 260544 256900"))
 	_check("  with the mod, and nothing wrong in it", "\n".join(said).contains("[mods]") and not "\n".join(said).contains("left out") and not "\n".join(said).contains("cannot"))
 	_check("  and its scripts", "\n".join(said).contains("[scripts] OBLID came"))
+	_check("  which know the mod's settings and keys", "\n".join(said).contains("[scripts] speed 3, open B"))
 	print("\n".join(said))
 	dock.game.stop()
 

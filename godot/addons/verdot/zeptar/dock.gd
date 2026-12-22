@@ -10,6 +10,7 @@ const Game := preload("game.gd")
 const MadeModels := preload("models/made_models.gd")
 const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
+const ModOptions := preload("mod_options.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
@@ -21,6 +22,8 @@ const REACH := 30.0          # how far ahead of the camera a new thing is put at
 
 var undo: EditorUndoRedoManager
 var game := Game.new()
+## The mod's settings and keys, in the Mod tab
+var options := ModOptions.new()
 
 var _areas := ItemList.new()
 var _filter := LineEdit.new()
@@ -440,8 +443,12 @@ func _game_stopped() -> void:
 # ---- The mod ---------------------------------------------------------------------------------------------------------
 
 func _mod_tab() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Mod"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var tab := VBoxContainer.new()
-	tab.name = "Mod"
+	tab.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(tab)
 	var boxes := {}
 	var now := ModFiles.details()
 	for detail in ModFiles.DETAILS:
@@ -449,11 +456,18 @@ func _mod_tab() -> Control:
 		boxes[detail] = LineEdit.new()
 		boxes[detail].text = str(now[detail])
 		tab.add_child(boxes[detail])
+	options.show_details(now)
+	scroll.visibility_changed.connect(func() -> void: # (mod.json may have been changed by hand)
+		if scroll.is_visible_in_tree() and not options.changed:
+			options.show_details(ModFiles.details()))
 	var save := func() -> bool:
-		var typed := {}
+		var typed := options.made() if options.changed else {}
 		for detail: String in boxes:
 			typed[detail] = boxes[detail].text
 		var saved := ModFiles.set_details(typed)
+		for problem in options.problems():
+			say("%s: Zeptar leaves it out." % problem)
+		options.changed = options.changed and not saved
 		say("Saved." if saved else "%s/mod.json cannot be written." % ModFiles.folder())
 		return saved
 	tab.add_child(_button("Save Details", save))
@@ -465,7 +479,8 @@ func _mod_tab() -> Control:
 			_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.stmod ; Zeptar mod"], make_package))
 	make.tooltip_text = "Writes the mod as one file to share"
 	tab.add_child(make)
-	return tab
+	tab.add_child(options)
+	return scroll
 
 
 ## Saves what is open and writes the mod as one file

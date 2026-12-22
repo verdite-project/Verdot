@@ -103,7 +103,8 @@ Stage 5
       port has a second half only mods use (`port/mods/added_textures.hpp`; bits 0x800 of a face's page word and 0x8000 of
       its palette word, which no face on the disc has). OpenGL, Vulkan and the software renderer agree.
 - [x] An item with a new model keeps the original's weapon in the hand (`held_model` for another).
-- [ ] Icons from PNG; new models for the weapon in the hand (part 0 of FDAT 484 + model * 4; free: 35, 55 to 59).
+- [x] Icons in the menus from one picture (`models/icon_file.gd`, Menu Picture). Seen in the Equip screen.
+- [ ] New models for the weapon in the hand (part 0 of FDAT 484 + model * 4; free: 35, 55 to 59).
 
 Stage 6: not begun.
 
@@ -135,4 +136,5 @@ Stage 6: not begun.
 - Areas have their own versions of creature_pick_move and the step function: hook what they all call
   (`creature_pick_weighted_script`), not their callers.
 - The weapon in the hand is drawn only while swinging: test it with `--kbm-events` (`400 button down Mouse Left`).
+- `/tmp` is memory (7.8 GB for everyone on the computer): delete frame dumps as soon as the picture is made.
 - The computer has 16 cores: Zeptar's suite can go with more than `-j4` when memory allows.

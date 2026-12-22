@@ -177,6 +177,24 @@ func _shared(dock: Dock) -> void:
 	EditorInterface.save_scene()
 	var second := ModFiles.folder() + "/files/COM/ITEM.T/%04d.bin" % (int(sword.get("model")) * 2)
 	_check("  two items have two", second != model and FileAccess.file_exists(second))
+	var picture := Image.create_empty(300, 100, false, Image.FORMAT_RGBA8)
+	picture.fill_rect(Rect2i(50, 20, 200, 50), Color.RED)
+	picture.save_png("res://models/icon.png")
+	sword.set("menu_picture", "res://models/icon.png")
+	EditorInterface.save_scene()
+	var icon := int(sword.get("icon"))
+	var icons := [0, 200, 400, 600].map(func(size: int) -> PackedByteArray:
+			return FileAccess.get_file_as_bytes(ModFiles.folder() + "/files/COM/ICON.T/%04d.bin" % (icon + size)))
+	_check("  an icon in the four sizes, under a free number", icon == 79 and icons.map(func(bytes: PackedByteArray) -> Vector2i:
+			return Vector2i(bytes.decode_u16(16), bytes.decode_u16(18))) == [Vector2i(56, 28), Vector2i(292, 124), Vector2i(24, 24), Vector2i(128, 128)])
+	_check("  the picture in the middle, the rest see-through", icons[0].decode_u16(20) == 0
+			and icons[0].decode_u16(20 + (14 * 56 + 28) * 2) == 31 and icons[0].decode_u16(20 + (2 * 56 + 28) * 2) == 0
+			and icons[3].decode_u16(20 + (20 * 128 + 64) * 2) == 0)
+	sword.set("menu_picture", "")
+	EditorInterface.save_scene()
+	_check("  and none when it is taken away", int(sword.get("icon")) == int(sword.disc_values().icon)
+			and not FileAccess.file_exists(ModFiles.folder() + "/files/COM/ICON.T/0679.bin"))
+	sword.set("menu_picture", "res://models/icon.png")
 	var statue := _find(shared, "object_types", 230)
 	statue.set("starts_from", 2)
 	statue.set("drawn_with", FIGURE)

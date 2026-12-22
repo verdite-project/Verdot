@@ -28,6 +28,7 @@ const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "Z
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
+@export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
@@ -62,6 +63,7 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	if changes.has("behaviour"):
 		behaviour = ModFiles.folder().path_join(changes.behaviour)
 	model_file = changes.get("model_file", model_file)
+	icon_file = changes.get("icon_file", icon_file)
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -206,6 +208,9 @@ func _get_property_list() -> Array[Dictionary]:
 	if DRAWN.has(list):
 		out.append({"name": "drawn_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.glb,*.gltf"})
+	if list == "item_types":
+		out.append({"name": "menu_picture", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
+				"hint_string": "*.png,*.webp,*.jpg"})
 	for text in _texts():
 		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
 				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
@@ -284,6 +289,8 @@ func _get(property: StringName) -> Variant:
 		return behaviour
 	if property == &"drawn_with" and DRAWN.has(list):
 		return model_file
+	if property == &"menu_picture" and list == "item_types":
+		return icon_file
 	if property == &"starts_from" and STARTING.has(list):
 		return copy_of
 	var text: Variant = TEXTS.find_key(String(property))
@@ -299,10 +306,14 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"drawn_with" and DRAWN.has(list):
 		_draw_with(value)
 		return true
+	if property == &"menu_picture" and list == "item_types":
+		_show_in_menus(value)
+		return true
 	if property == &"starts_from" and STARTING.has(list):
 		copy_of = value
 		values = {} # (what was changed was of the one before)
 		_draw_with(model_file)
+		_show_in_menus(icon_file)
 		notify_property_list_changed()
 		return true
 	var text: Variant = TEXTS.find_key(String(property))
@@ -337,22 +348,30 @@ func _draw_with(file: String) -> void:
 	if not MODEL_FIELDS.has(list):
 		return
 	var field: String = MODEL_FIELDS[list]
-	var all := values.duplicate(true)
-	all.erase(field)
-	if file != "":
-		all[field] = 1 if list == "creature_types" else _area().free_item_model(self)
-	if all.get(field) == int(disc_values()[field]):
-		all.erase(field)
-	values = all
+	_set_number(field, ADDED if file == "" else 1 if list == "creature_types" else _area().free_item_number(self, field))
 	_area().draw_again()
 
 
+func _show_in_menus(file: String) -> void:
+	icon_file = file
+	_set_number("icon", ADDED if file == "" else _area().free_item_number(self, "icon"))
+
+
+# ADDED: the disc's own
+func _set_number(field: String, number: int) -> void:
+	var all := values.duplicate(true)
+	all.erase(field)
+	if number != ADDED and number != int(disc_values()[field]):
+		all[field] = number
+	values = all
+
+
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"starts_from", &"item_name", &"item_description"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"menu_picture", &"starts_from", &"item_name", &"item_description"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
-	if property == &"script_file" or property == &"drawn_with":
+	if property in [&"script_file", &"drawn_with", &"menu_picture"]:
 		return ""
 	if property == &"starts_from":
 		return ADDED

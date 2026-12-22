@@ -55,16 +55,17 @@ func draw_again() -> void:
 			record.refresh()
 
 
-## A number for the model of the mod's that `of` has: one no item of the disc's or the mod's uses; -1 when there is none
-func free_item_model(of: Record) -> int:
-	const MODELS := 127 # (0 to 126: the game keeps a place for each)
+## A number for the "model" or "icon" of the mod's that the item `of` has: one no item of the disc's or the mod's uses; -1
+## when there is none
+func free_item_number(of: Record, field: String) -> int:
+	const PLACES := {"model": 127, "icon": 200} # (the game has a place for so many)
 	var taken := {}
 	for item in area_data().count("item_types"):
-		taken[int(area_data().record("item_types", item).get("model", -1))] = true
+		taken[int(area_data().record("item_types", item).get(field, -1))] = true
 	for record in records():
 		if record != of and record.list == "item_types":
-			taken[int(record.all_values().model)] = true
-	for number in MODELS:
+			taken[int(record.all_values()[field])] = true
+	for number: int in PLACES[field]:
 		if not taken.has(number):
 			return number
 	return -1

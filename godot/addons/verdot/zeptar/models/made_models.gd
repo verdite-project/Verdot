@@ -1,16 +1,18 @@
-## The members of the disc's archives the mod's models are made into, and what is made of which glTF file: made_models.json
-## in the mod says it, so that one no longer wanted is taken away, and none is made again that has not changed.
+## The members of the disc's archives the mod's models and icons are made into, and of which file each is made:
+## made_models.json in the mod says it, so that one no longer wanted is taken away, and none is made again that has not changed.
 @tool
 extends RefCounted
 
+const IconFile := preload("icon_file.gd")
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
 const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
+const ICONS := "files/COM/ICON.T"
 const VERSION := 2 # of what model_file.gd makes: a new one makes them all again
 
 
-## Makes what the mod's changes ask for (a record's "model_file"); what is wrong or not as in the file goes in `notes`.
+## Makes what the mod's changes ask for (a record's "model_file" and "icon_file"); what is wrong or not as in the file goes in `notes`.
 static func update(notes: PackedStringArray) -> void:
 	var before := _read(ModFiles.folder().path_join(LIST))
 	var wanted := _wanted()
@@ -21,18 +23,12 @@ static func update(notes: PackedStringArray) -> void:
 		if before.get(file, "") == stamp and FileAccess.file_exists(ModFiles.folder().path_join(file)):
 			made[file] = stamp
 			continue
-		var model := ModelFile.new(source, wanted[file].kind)
-		notes.append_array(model.notes)
-		if model.problem != "":
-			notes.append(model.problem)
-		elif not _write(file, model.model) or not _write(textures_of(file), model.textures):
-			notes.append("%s cannot be written." % file)
-		else:
+		if _make(file, wanted[file], notes):
 			made[file] = stamp
 	for file: String in before:
 		if not made.has(file):
-			DirAccess.remove_absolute(ModFiles.folder().path_join(file))
-			DirAccess.remove_absolute(ModFiles.folder().path_join(textures_of(file)))
+			for one in all_of(file):
+				DirAccess.remove_absolute(ModFiles.folder().path_join(one))
 	if made != before:
 		_write(LIST, JSON.stringify(made, "  ").to_utf8_buffer())
 
@@ -41,17 +37,37 @@ static func update(notes: PackedStringArray) -> void:
 static func files() -> PackedStringArray:
 	var out := PackedStringArray()
 	for file: String in _read(ModFiles.folder().path_join(LIST)):
-		out.append_array([file, textures_of(file)])
+		out.append_array(all_of(file))
 	return out
 
 
-## The member with its picture: "files/COM/ITEM.T/0070.bin" -> ".../0071.bin"
-static func textures_of(file: String) -> String:
-	var after := 2 if file.begins_with(OBJECTS) else 1 # (an object's second is its sounds)
-	return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + after]
+## All that is made with a file: "files/COM/ITEM.T/0070.bin" -> itself and ".../0071.bin", its picture
+static func all_of(file: String) -> PackedStringArray:
+	var after := [0, 1]
+	if file.begins_with(OBJECTS):
+		after = [0, 2] # (an object's second is its sounds)
+	elif file.begins_with(ICONS):
+		after = IconFile.SIZES.keys()
+	return PackedStringArray(after.map(func(count: int) -> String:
+			return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + count]))
 
 
-# The model's file in the mod -> {source, kind}
+static func _make(file: String, wanted: Dictionary, notes: PackedStringArray) -> bool:
+	var from: RefCounted = IconFile.new(wanted.source) if wanted.kind == null else ModelFile.new(wanted.source, wanted.kind)
+	notes.append_array(from.notes)
+	if from.problem != "":
+		notes.append(from.problem)
+		return false
+	var contents: Array = from.pictures.values() if wanted.kind == null else [from.model, from.textures]
+	var into := all_of(file)
+	for i in into.size():
+		if not _write(into[i], contents[i]):
+			notes.append("%s cannot be written." % into[i])
+			return false
+	return true
+
+
+# The first file in the mod -> {source, kind: ModelFile's, null for an icon}
 static func _wanted() -> Dictionary:
 	const ITEM_MEMBERS := 2
 	const OBJECT_MEMBERS := 3
@@ -66,6 +82,8 @@ static func _wanted() -> Dictionary:
 	for record: Dictionary in items.values():
 		if record.has("model_file") and int(record.get("model", -1)) >= 0:
 			out["files/COM/ITEM.T/%04d.bin" % (int(record.model) * ITEM_MEMBERS)] = {"source": record.model_file, "kind": ModelFile.ITEM}
+		if record.has("icon_file") and int(record.get("icon", -1)) >= 0:
+			out["%s/%04d.bin" % [ICONS, int(record.icon)]] = {"source": record.icon_file, "kind": null}
 	var maps := ModFiles.folder().path_join("maps")
 	for file in DirAccess.get_files_at(maps) if DirAccess.dir_exists_absolute(maps) else PackedStringArray():
 		var area := int(file.get_basename())

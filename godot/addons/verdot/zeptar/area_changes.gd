@@ -53,6 +53,8 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 			difference["from_area"] = record.from_area
 		if record.model_file != "":
 			difference["model_file"] = record.model_file
+		if record.icon_file != "":
+			difference["icon_file"] = record.icon_file
 		for text: String in record.texts:
 			names.get_or_add(text, {})[str(record.index)] = record.texts[text]
 		if not difference.is_empty():

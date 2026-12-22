@@ -28,6 +28,7 @@ const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "Z
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
+@export_storage var held_file := "" ## (an item's kind) the glTF file it is in the player's hand; "" the game's own model
 @export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
@@ -63,6 +64,7 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	if changes.has("behaviour"):
 		behaviour = ModFiles.folder().path_join(changes.behaviour)
 	model_file = changes.get("model_file", model_file)
+	held_file = changes.get("held_file", held_file)
 	icon_file = changes.get("icon_file", icon_file)
 
 
@@ -209,6 +211,8 @@ func _get_property_list() -> Array[Dictionary]:
 		out.append({"name": "drawn_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.glb,*.gltf"})
 	if list == "item_types":
+		out.append({"name": "held_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
+				"hint_string": "*.glb,*.gltf"})
 		out.append({"name": "menu_picture", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.png,*.webp,*.jpg"})
 	for text in _texts():
@@ -291,6 +295,8 @@ func _get(property: StringName) -> Variant:
 		return model_file
 	if property == &"menu_picture" and list == "item_types":
 		return icon_file
+	if property == &"held_with" and list == "item_types":
+		return held_file
 	if property == &"starts_from" and STARTING.has(list):
 		return copy_of
 	var text: Variant = TEXTS.find_key(String(property))
@@ -308,6 +314,9 @@ func _set(property: StringName, value: Variant) -> bool:
 		return true
 	if property == &"menu_picture" and list == "item_types":
 		_show_in_menus(value)
+		return true
+	if property == &"held_with" and list == "item_types":
+		held_file = value
 		return true
 	if property == &"starts_from" and STARTING.has(list):
 		copy_of = value
@@ -367,11 +376,11 @@ func _set_number(field: String, number: int) -> void:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"menu_picture", &"starts_from", &"item_name", &"item_description"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
-	if property in [&"script_file", &"drawn_with", &"menu_picture"]:
+	if property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture"]:
 		return ""
 	if property == &"starts_from":
 		return ADDED

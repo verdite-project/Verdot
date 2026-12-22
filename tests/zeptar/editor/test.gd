@@ -74,6 +74,7 @@ func _models() -> void:
 		highest = mini(highest, creature.model.decode_s16(creature.model.decode_u32(frames + creature.model.decode_u8(at + 2) * 4) + 2))
 	_check("  which hops as high as the file's", lengths == 4096 and highest in range(-500, -390))
 	var item := ModelFile.new(FIGURE, ModelFile.ITEM)
+	_check("  its faces look outwards, as the disc's do", _volume(item.model) < 0)
 	_check("  an item of it", item.problem == "" and item.model.decode_u32(8) == 12 and item.model.decode_u32(4) == 0)
 	_check("  what is no glTF file says so", ModelFile.new("res://project.godot", ModelFile.ITEM).problem != "")
 
@@ -195,6 +196,14 @@ func _shared(dock: Dock) -> void:
 	_check("  and none when it is taken away", int(sword.get("icon")) == int(sword.disc_values().icon)
 			and not FileAccess.file_exists(ModFiles.folder() + "/files/COM/ICON.T/0679.bin"))
 	sword.set("menu_picture", "res://models/icon.png")
+	sword.set("held_with", FIGURE)
+	EditorInterface.save_scene()
+	_check("  one for the hand is made beside the disc's files", FileAccess.file_exists(ModFiles.folder() + "/held/0000.bin")
+			and FileAccess.file_exists(ModFiles.folder() + "/held/0000.tim"))
+	sword.set("held_with", "")
+	EditorInterface.save_scene()
+	_check("  and taken away", not FileAccess.file_exists(ModFiles.folder() + "/held/0000.bin")
+			and not FileAccess.file_exists(ModFiles.folder() + "/held/0000.tim"))
 	var statue := _find(shared, "object_types", 230)
 	statue.set("starts_from", 2)
 	statue.set("drawn_with", FIGURE)
@@ -325,3 +334,17 @@ func _check(what: String, ok: bool) -> void:
 	_checked += 1
 	_failed += int(not ok)
 	print("%s %s" % ["ok  " if ok else "FAIL", what])
+
+
+# Six times what a model of one part with GT3 faces holds; the disc's own go around so that it is below 0
+func _volume(model: PackedByteArray) -> float:
+	const FACE := 24
+	var body := model.decode_u32(8) + 12
+	var out := 0.0
+	for face in model.decode_u16(body + 0x1A):
+		var at := body + model.decode_u32(body + 0x10) + face * FACE + 14
+		var corners := [0, 4, 8].map(func(corner: int) -> Vector3:
+				var point := body + model.decode_u32(body) + model.decode_u16(at + corner)
+				return Vector3(model.decode_s16(point), model.decode_s16(point + 2), model.decode_s16(point + 4)))
+		out += corners[0].dot(corners[1].cross(corners[2]))
+	return out

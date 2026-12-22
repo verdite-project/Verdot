@@ -15,6 +15,7 @@ class Triangle:
 var problem := "" # why the file cannot be used, "" when it can
 var triangles: Array[Triangle] = [] # clockwise from the front, as Godot's are
 var materials: Array[BaseMaterial3D] = []
+var has_vertex_colours := false
 var animations: Array[Animation] = []
 var animation_names := PackedStringArray()
 
@@ -95,6 +96,7 @@ func _add_part(node: Node3D) -> void:
 			continue
 		var arrays: Array = mesh.surface_get_arrays(surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		has_vertex_colours = has_vertex_colours or arrays[Mesh.ARRAY_COLOR] != null
 		var part := {"node": node, "skeleton": skeleton, "skin": node.skin, "points": points, "each": 0, "shapes": []}
 		if skeleton != null and arrays[Mesh.ARRAY_BONES] != null:
 			part.bones = arrays[Mesh.ARRAY_BONES]

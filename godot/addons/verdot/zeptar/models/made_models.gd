@@ -9,10 +9,11 @@ const ModFiles := preload("../mod_files.gd")
 const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
-const VERSION := 2 # of what model_file.gd makes: a new one makes them all again
+const HELD := "held"
+const VERSION := 3 # of what model_file.gd makes: a new one makes them all again
 
 
-## Makes what the mod's changes ask for (a record's "model_file" and "icon_file"); what is wrong or not as in the file goes in `notes`.
+## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file"); what is wrong or not as in the file goes in `notes`.
 static func update(notes: PackedStringArray) -> void:
 	var before := _read(ModFiles.folder().path_join(LIST))
 	var wanted := _wanted()
@@ -43,6 +44,8 @@ static func files() -> PackedStringArray:
 
 ## All that is made with a file: "files/COM/ITEM.T/0070.bin" -> itself and ".../0071.bin", its picture
 static func all_of(file: String) -> PackedStringArray:
+	if file.begins_with(HELD):
+		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
 	if file.begins_with(OBJECTS):
 		after = [0, 2] # (an object's second is its sounds)
@@ -79,7 +82,10 @@ static func _wanted() -> Dictionary:
 	for type: String in objects:
 		if objects[type].has("model_file"):
 			out["%s/%04d.bin" % [OBJECTS, int(type) * OBJECT_MEMBERS]] = {"source": objects[type].model_file, "kind": ModelFile.OBJECT}
-	for record: Dictionary in items.values():
+	for item: String in items:
+		var record: Dictionary = items[item]
+		if record.has("held_file"):
+			out["%s/%04d.bin" % [HELD, int(item)]] = {"source": record.held_file, "kind": ModelFile.HELD}
 		if record.has("model_file") and int(record.get("model", -1)) >= 0:
 			out["files/COM/ITEM.T/%04d.bin" % (int(record.model) * ITEM_MEMBERS)] = {"source": record.model_file, "kind": ModelFile.ITEM}
 		if record.has("icon_file") and int(record.get("icon", -1)) >= 0:

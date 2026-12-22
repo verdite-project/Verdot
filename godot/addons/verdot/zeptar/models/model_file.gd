@@ -12,6 +12,8 @@ const TextureSheet := preload("texture_sheet.gd")
 ## What a kind of model can have. `sheet`: its texture's size in pixels; `poses`: animations; `bytes`: of the model with
 ## its poses.
 const ITEM := {"sheet": Vector2i(128, 128), "poses": false, "bytes": 48 << 10}
+## In the hand: the grip at the origin, the blade up, its edge or head to +X, and the arm takes the rest of the room
+const HELD := {"sheet": Vector2i(128, 128), "poses": false, "bytes": 10 << 10}
 const OBJECT := {"sheet": Vector2i(128, 128), "poses": true, "bytes": 64 << 10}
 const CREATURE := {"sheet": Vector2i(256, 128), "poses": true, "bytes": 128 << 10}
 
@@ -52,6 +54,8 @@ func _init(path: String, kind: Dictionary) -> void:
 	if sheet.shrunk < 1.0:
 		notes.append("%s: its pictures are made %d%% of their size to fit in %d by %d pixels." % [path.get_file(), roundi(sheet.shrunk * 100),
 				kind.sheet.x, kind.sheet.y])
+	if _mesh.has_vertex_colours:
+		_note("%s has colours painted on its points, which the game has not: only its pictures and materials are used." % path.get_file())
 	textures = _with_room(_tim(sheet))
 	var mesh := _mesh_bytes(sheet)
 	model = _with_room(_animated(mesh) if kind == CREATURE or _moves() else _still(mesh))
@@ -155,7 +159,8 @@ func _mesh_bytes(sheet: TextureSheet) -> PackedByteArray:
 	for triangle in _mesh.triangles:
 		var material := _mesh.materials[triangle.material]
 		var code := SEE_THROUGH if material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 0
-		var orders := [[2, 1, 0], [0, 1, 2]] if material.cull_mode == BaseMaterial3D.CULL_DISABLED else [[2, 1, 0]]
+		# (the game's faces go around as Godot's do)
+		var orders := [[0, 1, 2], [2, 1, 0]] if material.cull_mode == BaseMaterial3D.CULL_DISABLED else [[0, 1, 2]]
 		for side in orders.size():
 			var uvs := _pixels_of(triangle, orders[side], sheet)
 			for word: int in [uvs[0], ANY_PALETTE, uvs[1], ANY_PAGE, uvs[2], code << 8]:

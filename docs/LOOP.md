@@ -170,3 +170,4 @@ Holyland's Windows build with this repository.
   `out/llvm-mingw-linux` (read only). A test under Wine needs `Z:` before paths it gives to scripts.
 - In `on_area_entered` a script waits a second before `game.spawn`.
 - `ctest -j9` is fine for Zeptar's suite: 85 s. The sanitizer build's `player_menu_mods` fails only on the old report above.
+- The Holyland editor test peaks at 2.9 GB: give it `MemoryMax=4000M` and run it alone (3000M killed it once).

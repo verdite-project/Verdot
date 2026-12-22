@@ -124,7 +124,11 @@ Stage 6
 - [ ] Nice to have: parts shared by quarter turns, a title picture for a new area, light colours of its own, a big map made
       without holding the editor up (7 s for 256 cells while the computer was busy).
 
-Left over, in this order: settings and keys made in the dock's Mod tab (now written in `mod.json` by hand); the `Holyland*` and
+Since then: settings and keys made in the dock's Mod tab; pages with choices (`game.choose`) and texts on the screen
+(`show_text`) for Zeptar's scripts. Checked only with the related tests: the full suite, the sanitizer build, clang-tidy and the
+editor test have not been run on the pages and texts yet. Do that first.
+
+Left over, in this order: those checks; Holyland's Verdot pin moved to the newest commit; the `Holyland*` and
 `Zeptar*` classes compared for other gaps; `events_off` in the exact states' fingerprint; the nice-to-haves of stage 6;
 Holyland's Windows build with this repository.
 

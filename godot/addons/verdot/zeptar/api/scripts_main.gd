@@ -9,7 +9,7 @@ const NO_AREA := -1
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -29,6 +29,7 @@ var _area := NO_AREA
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _asked := {} # page -> the Asked waiting for its answer
 var _errors := {} # script -> errors so far
 var _running: ZeptarBehavior # the one being called, for the errors' logger
 var _failures: Array = [] # [where, the behaviour running then], from the logger, to be counted after the call
@@ -39,6 +40,10 @@ var _logger: Errors
 class Wait:
 	signal done
 	var seconds: float
+
+
+class Asked:
+	signal answered(choice: int)
 
 
 class Errors extends Logger:
@@ -116,6 +121,11 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 			_tell(_one(_of_object, a), "on_use", [])
 			_tell(_of_mod, "on_object_used", [ZeptarObject.new(a)])
 		KEY_PRESSED: _key_pressed(a)
+		PAGE_ANSWERED:
+			if _asked.has(a): # (else a plugin's, or of scripts loaded again since)
+				var asked: Asked = _asked[a]
+				_asked.erase(a)
+				asked.answered.emit(b)
 	_count_failures()
 	_say_if_slow(Time.get_ticks_usec() - started)
 	return answer
@@ -133,6 +143,7 @@ func save_json() -> String:
 ## What save_json gave when the save was made ("": a new game). What was known of the game before is forgotten.
 func load_json(text: String) -> void:
 	_waits.clear()
+	_asked.clear()
 	_of_creature.clear()
 	_in_play.clear()
 	_area = NO_AREA
@@ -174,10 +185,17 @@ func wait(seconds: float) -> Signal:
 	return waiting.done
 
 
+## The signal of a page's answer
+func answer_of(page: int) -> Signal:
+	_asked[page] = Asked.new()
+	return _asked[page].answered
+
+
 # ---- The behaviours ----
 
 func _drop_behaviours() -> void:
 	_waits.clear()
+	_asked.clear()
 	_of_mod.clear()
 	_of_item.clear()
 	_of_magic.clear()

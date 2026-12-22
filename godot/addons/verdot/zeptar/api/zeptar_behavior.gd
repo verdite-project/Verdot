@@ -52,3 +52,11 @@ func key_held(key: String) -> bool:
 ## What the player has bound it to, for a message: "B"; "" nothing
 func key_bound(key: String) -> String:
 	return GameLink.text("key_bound", [mod_id, key])
+
+
+## Keeps a line of text on the picture during play, for a timer or a count: `named` is yours to change it by, "" takes it away.
+## at: where in the picture, 0 to 1 across and down; the text's middle is there at 0.5, its right end at 1. Gone when a game is
+## begun or loaded.
+func show_text(named: String, text: String, at := Vector2(0.5, 0.15)) -> void:
+	var place := (at.clamp(Vector2.ZERO, Vector2.ONE) * 1000.0).round()
+	GameLink.ask("show_text", [mod_id, named, text, int(place.x), int(place.y)])

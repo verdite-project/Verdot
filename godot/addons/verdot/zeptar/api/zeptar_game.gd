@@ -11,6 +11,18 @@ func notice(text: String) -> void:
 	GameLink.ask("notice", [text])
 
 
+## Shows a page in the menu's window, the game held still, and gives the place of the choice the player takes, from 0; -1 when
+## it is closed without one: `var taken: int = await game.choose("The Smith", "What will it be?", ["A sword", "Nothing"])`.
+## Without choices it is a page to read. Pages asked for at once are shown one after another. As with wait, a save loaded or
+## the scripts reloaded meanwhile: it never comes back.
+func choose(title: String, words: String, choices: PackedStringArray = []) -> int:
+	var scripts := GameLink.scripts()
+	var page := GameLink.number("ask_page", [title, words, "\n".join(choices)])
+	if scripts == null or page == 0:
+		return -1
+	return await scripts.answer_of(page)
+
+
 ## A line in the game's log
 func log(text: String) -> void:
 	GameLink.ask("log", [text])

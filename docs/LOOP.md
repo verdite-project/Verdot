@@ -54,4 +54,35 @@ Each stage ends with tests passing, the sanitizer build run on new C/C++, a comm
 
 ## Progress
 
-- Nothing built yet.
+Work copies (this loop's own): `../verdot-wt/holyland` (branch `feat/verdot-repo`, from `feat/verdot`) and
+`../verdot-wt/zeptar` (branch `feat/mods`, from `main`).
+
+Stage 1
+- [x] Repository with the plugin's 16 commits of history; files checked the same as Holyland's.
+- [x] One folder a game; a new project asks for its game (`games.gd`), the other game's folder gets a `.gdignore`.
+- [ ] Holyland uses this repository: submodule `third_party/verdot`; delete its `editor/godot`, `verdot/`,
+      `tools/verdot_build.py`, `tools/map_editor_test.py`, `tests/map_editor`. To change with it: `CMakeLists.txt` (about
+      lines 930-960), `packaging/payload.sh`, `tools/release_local.sh`, `.github/workflows/release.yml`,
+      `port/verdot/verdot.cpp:45` and `port/include/port/verdot.h` (scripts are now in
+      `res://addons/verdot/holyland/api`), `tests/verdot_project_test.cpp`. The library's `BUILT_FROM` stamp changes with
+      the moved inputs: do not rebuild Godot for that.
+- [ ] Holyland refuses a mod whose `mod.json` has a "game" that is not `holyland`.
+
+Stage 2
+- [x] `port/mods/archive.hpp`: an archive with members replaced or added (unit test, ASan + UBSan).
+- [ ] The rebuilt archives on the disc: after its last sector (207528), found by `port_disc_find`, read by
+      `port_disc_read_raw` (`port/platform/disc.c`; all of the game's and the menus' reads go through the two).
+- [ ] `port/mods/mods.hpp`: `mods/<id>/mod.json`, `files/CHR1/M17.T/0005.bin`; on and off; overlaps; needs and after.
+- [ ] Changes-only files; save states only with the same mods; Mods page; native code mods.
+
+## Learnt
+
+- Discs: Holyland's is the path in `~/.local/share/holyland/launcher.json` (`King's Field (USA).chd` is the PS1 game);
+  Zeptar's is `~/Downloads/Shadow Tower (USA)/Shadow Tower (USA)/Shadow Tower (USA).cue`.
+- Godot: `~/Downloads/Godot_v4.7.2-stable_linux.x86_64`. One without a window takes over 500 MB while importing: two at a
+  time at most. The kinds test takes 9 s, the Holyland editor test 16 s.
+- Keep `set -o pipefail` when a test's output goes through a pipe: one killed for memory prints nothing.
+- A Godot folder newly ignored leaves the project's classes with `scan_sources()`, not `scan()`.
+- Do not search the whole disk with `find /`: slow.
+- Shadow Tower's archives: the maid's files are members `kind * 5` (model) and `+ 1` (textures) of `CHR<area / 10>/M<area>.T`
+  for (area, kind) (17, 1), (26, 1), (27, 4).

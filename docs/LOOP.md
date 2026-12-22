@@ -72,7 +72,9 @@ Stage 2
       conflicts, another game's left out, `--mods DIR|none`.
 - [x] `.delta` files (`--mod-changes`), exact states only with the same mods, the Mods page (`player_menu_mods` test).
 - [x] The maid as a mod: 27 of 27 pictures the same as from the patched disc; sanitizer run clean in the mods' code.
-- [ ] Native code mods; packages (`.stmod`) and installing them.
+- [x] Packages: `port/mods/{zip_file,mod_package}.hpp`, a `.stmod` dropped on the game's window or put in the mods folder is
+      installed at the next start; Make Mod in the dock.
+- [ ] Native code mods.
 
 Stage 3
 - [x] `port/area_file`: an area's lists and the shared ones read and changed by field; mods' `maps/017.json` and

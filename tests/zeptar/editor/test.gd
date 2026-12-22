@@ -34,6 +34,7 @@ func _run() -> void:
 	await _shared(dock)
 	await _scripts(dock)
 	await _play(dock)
+	await _package(dock)
 	print("%d of %d failed" % [_failed, _checked])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -169,6 +170,25 @@ func _play(dock: Dock) -> void:
 	_check("  with the mod, and nothing wrong in it", "\n".join(said).contains("[mods]") and not "\n".join(said).contains("left out") and not "\n".join(said).contains("cannot"))
 	_check("  and its scripts", "\n".join(said).contains("[scripts] OBLID came"))
 	print("\n".join(said))
+	dock.game.stop()
+
+
+# The mod as one file: Zeptar installs it from a mods folder of its own and runs its script
+func _package(dock: Dock) -> void:
+	var folder := ProjectSettings.globalize_path("res://.package_test")
+	DirAccess.make_dir_recursive_absolute(folder)
+	dock.make_package(folder + "/shared by someone.stmod")
+	_check("the mod is made one file", FileAccess.file_exists(folder + "/shared by someone.stmod"))
+	var said := PackedStringArray()
+	var hear := func(line: String) -> void: said.append(line)
+	dock.game.told.connect(hear, CONNECT_DEFERRED)
+	dock.game.play(17, [316720, 260544, 256900], 1156, folder, ["--headless", "--no-audio", "--max-vblanks", "600"])
+	var end := Time.get_ticks_msec() + PLAY_S * 1000
+	while dock.game.is_running() and Time.get_ticks_msec() < end:
+		await _frames(1)
+	await _frames(3)
+	var all := "\n".join(said)
+	_check("  which Zeptar installs", all.contains("installed as my-mod") and FileAccess.file_exists(folder + "/my-mod/maps/017.json"))
 	dock.game.stop()
 
 

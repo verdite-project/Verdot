@@ -325,15 +325,33 @@ func _mod_tab() -> Control:
 		boxes[detail] = LineEdit.new()
 		boxes[detail].text = str(now[detail])
 		tab.add_child(boxes[detail])
-	tab.add_child(_button("Save Details", func() -> void:
+	var save := func() -> bool:
 		var typed := {}
 		for detail: String in boxes:
 			typed[detail] = boxes[detail].text
-		say("Saved." if ModFiles.set_details(typed) else "%s/mod.json cannot be written." % ModFiles.folder())))
+		var saved := ModFiles.set_details(typed)
+		say("Saved." if saved else "%s/mod.json cannot be written." % ModFiles.folder())
+		return saved
+	tab.add_child(_button("Save Details", save))
 	var script := _button("Mod's Script", edit_mod_script)
 	script.tooltip_text = "Opens the script that runs for the whole mod, made first when there is none"
 	tab.add_child(script)
+	var make := _button("Make Mod...", func() -> void:
+		if save.call():
+			_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.stmod ; Zeptar mod"], make_package))
+	make.tooltip_text = "Writes the mod as one file to share"
+	tab.add_child(make)
 	return tab
+
+
+## Saves what is open and writes the mod as one file
+func make_package(to: String) -> void:
+	if current_area() != null:
+		EditorInterface.save_scene()
+	for file in ModFiles.whole_members():
+		say("%s may hold the game's own data: share its changes alone, as a .delta." % file)
+	var problem := ModFiles.make_package(to)
+	say(problem if problem != "" else "Made %s. Drop it on Zeptar's window to install it." % to)
 
 
 # ---- Setup -----------------------------------------------------------------------------------------------------------
@@ -359,16 +377,17 @@ func _add_path(tab: Control, text: String, setting: String, filters: Array) -> v
 		list_areas()
 	box.text_submitted.connect(change)
 	row.add_child(box)
-	row.add_child(_button("Browse...", func() -> void: _choose_file(filters, change)))
+	row.add_child(_button("Browse...", func() -> void:
+		_choose_file(EditorFileDialog.FILE_MODE_OPEN_FILE, filters, change)))
 	tab.add_child(row)
 
 
 # ---- Small parts -----------------------------------------------------------------------------------------------------
 
-func _choose_file(filters: Array, chosen: Callable) -> void:
+func _choose_file(mode: EditorFileDialog.FileMode, filters: Array, chosen: Callable) -> void:
 	var dialog := EditorFileDialog.new()
 	dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
-	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+	dialog.file_mode = mode
 	dialog.filters = PackedStringArray(filters)
 	dialog.file_selected.connect(chosen)
 	dialog.visibility_changed.connect(func() -> void:

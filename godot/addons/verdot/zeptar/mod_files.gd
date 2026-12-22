@@ -36,5 +36,42 @@ static func set_details(to: Dictionary) -> bool:
 	return file != null and file.store_string(JSON.stringify(all, "  ") + "\n")
 
 
+## Zips the mod's folder as a .stmod. What went wrong, "" when nothing did.
+static func make_package(to: String) -> String:
+	var files := _files_in(folder())
+	if files.is_empty() or Array(files) == ["mod.json"]:
+		return "There is nothing in the mod yet: change an area and save it, or write a script."
+	var zip := ZIPPacker.new()
+	var error := zip.open(to)
+	for file in files:
+		if error != OK:
+			break
+		error = zip.start_file(folder().get_file().path_join(file))
+		if error == OK:
+			error = zip.write_file(FileAccess.get_file_as_bytes(folder().path_join(file)))
+		if error == OK:
+			error = zip.close_file()
+	if error == OK:
+		error = zip.close()
+	return "" if error == OK else "%s cannot be written: %s" % [to, error_string(error)]
+
+
+## Whole members of the disc's archives, which may hold the game's own data (Zeptar's docs/MODS.md: share a .delta)
+static func whole_members() -> PackedStringArray:
+	return PackedStringArray(Array(_files_in(folder())).filter(func(file: String) -> bool:
+			return file.begins_with("files/") and file.get_extension() == "bin"))
+
+
+static func _files_in(at: String, inside := "") -> PackedStringArray:
+	var out := PackedStringArray()
+	for file in DirAccess.get_files_at(at.path_join(inside)):
+		if not file.begins_with(".") and file.get_extension() not in ["uid", "import"]:
+			out.append(inside.path_join(file))
+	for name in DirAccess.get_directories_at(at.path_join(inside)):
+		if not name.begins_with("."):
+			out.append_array(_files_in(at, inside.path_join(name)))
+	return out
+
+
 static func exists() -> bool:
 	return FileAccess.file_exists(folder() + "/mod.json")

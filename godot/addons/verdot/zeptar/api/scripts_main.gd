@@ -9,7 +9,7 @@ const NO_AREA := -1
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -18,6 +18,7 @@ var _game := ZeptarGame.new()
 var _player := ZeptarPlayer.new()
 var _mods := {} # mod id -> its script's path, "" none
 var _given := {} # list -> {area -> {number -> [mod, script's path]}}: the records with a behaviour
+var _keys := {} # number -> [mod, the key in its mod.json]
 var _of_mod: Array[ZeptarModBehavior] = []
 var _of_item := {} # item -> its behaviour
 var _of_magic := {} # magic -> its behaviour
@@ -59,6 +60,10 @@ func set_host(function: Callable) -> void:
 
 func add_mod(id: String, script: String) -> void:
 	_mods[id] = script
+
+
+func add_key(number: int, mod: String, key: String) -> void:
+	_keys[number] = [mod, key]
 
 
 ## `area`: -1 for the shared lists
@@ -110,6 +115,7 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 		OBJECT_USED:
 			_tell(_one(_of_object, a), "on_use", [])
 			_tell(_of_mod, "on_object_used", [ZeptarObject.new(a)])
+		KEY_PRESSED: _key_pressed(a)
 	_count_failures()
 	_say_if_slow(Time.get_ticks_usec() - started)
 	return answer
@@ -281,6 +287,11 @@ func _frame(seconds: float) -> void:
 			_tell([_of_object[number]], "on_frame", [seconds])
 	for behaviours: Array in _of_creature.values():
 		_tell(behaviours, "on_frame", [seconds])
+
+
+func _key_pressed(number: int) -> void:
+	var mod: String = _keys[number][0]
+	_tell(_of_mod.filter(func(one: ZeptarModBehavior) -> bool: return one.mod_id == mod), "on_key_pressed", [_keys[number][1]])
 
 
 # `result`: 1 it is used up, 2 it is not. What the scripts leave it as

@@ -41,3 +41,8 @@ func on_magic_cast(_cast: ZeptarCast) -> void:
 ## The player used a door, a sign, or any other object
 func on_object_used(_object: ZeptarObject) -> void:
 	pass
+
+
+## The player pressed a key of the mod's (its mod.json's "keys") in play
+func on_key_pressed(_key: String) -> void:
+	pass

@@ -6,6 +6,8 @@
 class_name ZeptarBehavior
 extends RefCounted
 
+const GameLink := preload("game_link.gd")
+
 ## The game: messages, items, warps, waiting
 var game: ZeptarGame
 var player: ZeptarPlayer
@@ -29,3 +31,24 @@ func on_frame(_seconds: float) -> void:
 ## The player came into an area
 func on_area_entered(_area: int) -> void:
 	pass
+
+
+## What the player chose for a setting of the mod (its mod.json's "settings"): a toggle's 0 or 1, a choice's place in its
+## list from 0, a number
+func setting(key: String) -> int:
+	return GameLink.number("setting", [mod_id, key])
+
+
+## Changes a setting as the player would, kept at once in the player's file: not for every frame
+func set_setting(key: String, value: int) -> void:
+	GameLink.ask("set_setting", [mod_id, key, value])
+
+
+## Whether the player holds a key of the mod's (its mod.json's "keys")
+func key_held(key: String) -> bool:
+	return GameLink.yes("key_held", [mod_id, key])
+
+
+## What the player has bound it to, for a message: "B"; "" nothing
+func key_bound(key: String) -> String:
+	return GameLink.text("key_bound", [mod_id, key])

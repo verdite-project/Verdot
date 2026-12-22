@@ -99,8 +99,8 @@ func save_area(area: Area) -> void:
 		say("%s: the changes were not saved: %s" % [area.name, area.area_data().problem])
 		return
 	var notes := PackedStringArray()
-	var changes := AreaChanges.of_scene(area, notes)
 	var file := ModFiles.area_file(area.number)
+	var changes := AreaChanges.with_other_names(AreaChanges.of_scene(area, notes), AreaChanges.read(file))
 	for note in notes:
 		say(note)
 	if not AreaChanges.write(file, changes):
@@ -144,6 +144,9 @@ func _areas_tab() -> Control:
 		if current_area() != null and _what.selected >= 0:
 			add_record(current_area(), _what.get_selected_metadata(), _ahead(current_area()))))
 	_area_part.add_child(add)
+	var borrow := _button("Add Creature From Area...", _choose_creature)
+	borrow.tooltip_text = "Adds a creature of another area's, with its model and what it can do"
+	_area_part.add_child(borrow)
 	_area_part.add_child(_counts)
 	_invincible.text = "Invincible"
 	_invincible.tooltip_text = "Creatures cannot hurt the player in Play Here"
@@ -182,10 +185,12 @@ func _open_chosen() -> void:
 
 func _make_scene(number: int, path: String) -> bool:
 	var problems := PackedStringArray()
-	if not Game.export_area(maxi(number, 0), problems):
-		say(problems[0])
-		return false
-	var root := AreaChanges.scene_of(number, AreaChanges.read(ModFiles.area_file(number)))
+	var changes := AreaChanges.read(ModFiles.area_file(number))
+	for needed: int in [maxi(number, 0)] + AreaChanges.areas_used(changes):
+		if not Game.export_area(needed, problems):
+			say(problems[0])
+			return false
+	var root := AreaChanges.scene_of(number, changes)
 	if root == null:
 		say(AreaData.of(number).problem)
 		return false
@@ -236,6 +241,69 @@ func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(record)
 	return record
+
+
+## Adds a creature of a kind another area has; the kind takes a free number here, or the one it has already. Null, and
+## said why, when it cannot be.
+func add_creature_from(area: Area, from: int, type: int, at: Vector3) -> Record:
+	var here := -1
+	for number in area.area_data().count("creature_types"):
+		var kind := area.kind(number)
+		if kind != null and kind.from_area == from and kind.copy_of == type:
+			here = number
+			break
+		if here < 0 and kind != null and area.creature_model(number) == null:
+			here = number
+	var original: Array = area.area_data().first_with("creatures", "type").values()
+	if here < 0 or original.is_empty():
+		say("Area %d has 16 kinds of creature already: there is no room for another." % area.number if here < 0
+				else "Area %d has no creatures, so none can be added." % area.number)
+		return null
+	var kind := area.kind(here)
+	undo.create_action("Add Kind of Creature", UndoRedo.MERGE_DISABLE, area)
+	for change: Array in [["copy_of", type], ["from_area", from], ["values", {}]]:
+		undo.add_do_property(kind, change[0], change[1])
+		undo.add_undo_property(kind, change[0], kind.get(change[0]))
+	undo.commit_action()
+	var record := add_record(area, {"list": "creatures", "of": original[0], "values": {"type": here}}, at)
+	record.name = "New %s" % area.creature_title(here)
+	return record
+
+
+func _choose_creature() -> void:
+	var area := current_area()
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Add Creature From Area"
+	dialog.ok_button_text = "Add"
+	var areas := OptionButton.new()
+	var kinds := OptionButton.new()
+	for other: Dictionary in _all_areas:
+		if int(other.area) != area.number:
+			areas.add_item("%02d  %s" % [other.area, String(other.title).capitalize()], int(other.area))
+	var list := func(_item: int) -> void:
+		var problems := PackedStringArray()
+		kinds.clear()
+		if not Game.export_area(areas.get_selected_id(), problems):
+			say(problems[0])
+			return
+		var data := AreaData.of(areas.get_selected_id())
+		for type in data.count("creature_types"):
+			if data.model("creature_%d" % type) != null:
+				kinds.add_item(data.creature_type_name(type), type)
+	areas.item_selected.connect(list)
+	list.call(0)
+	var box := VBoxContainer.new()
+	box.add_child(areas)
+	box.add_child(kinds)
+	dialog.add_child(box)
+	dialog.confirmed.connect(func() -> void:
+		if kinds.selected >= 0:
+			add_creature_from(area, areas.get_selected_id(), kinds.get_selected_id(), _ahead(area)))
+	dialog.visibility_changed.connect(func() -> void:
+		if not dialog.visible:
+			dialog.queue_free.call_deferred())
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(360, 0))
 
 
 # Where the view's middle meets the area, or some way ahead

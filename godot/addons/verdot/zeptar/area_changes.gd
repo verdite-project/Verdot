@@ -36,6 +36,7 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	var changed := {}
 	var added := {}
 	var seen := {}
+	var names := {}
 	for record in root.records():
 		var difference := difference_of(root, record)
 		if difference.has("behaviour") and difference.behaviour.begins_with("res://"):
@@ -46,13 +47,19 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 			added.get_or_add(record.list, []).append(difference)
 			continue
 		seen[[record.list, record.index]] = true
+		if record.copy_of != Record.ADDED:
+			difference["copy_of"] = record.copy_of
+		if record.from_area != Record.ADDED:
+			difference["from_area"] = record.from_area
+		for text: String in record.texts:
+			names.get_or_add(text, {})[str(record.index)] = record.texts[text]
 		if not difference.is_empty():
 			changed.get_or_add(record.list, {})[str(record.index)] = difference
 	var out := {"format": 1}
 	if root.number != AreaData.SHARED:
 		out["area"] = root.number
 	var empty := out.size()
-	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added]]:
+	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
 	for list: String in added:
@@ -69,6 +76,28 @@ static func read(path: String) -> Dictionary:
 		return {}
 	var changes: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return changes if changes is Dictionary else {}
+
+
+## With the names in the mod's file that no scene shows (written by hand), so that saving keeps them
+static func with_other_names(changes: Dictionary, before: Dictionary) -> Dictionary:
+	var others := {}
+	for kind: String in before.get("names", {}):
+		if not Record.TEXTS.has(kind):
+			others[kind] = before.names[kind]
+	if others.is_empty():
+		return changes
+	var out := {"format": 1}.merged(changes, true)
+	out["names"] = others.merged(changes.get("names", {}))
+	return out
+
+
+## The areas its kinds of creature come from
+static func areas_used(changes: Dictionary) -> Array:
+	var out := []
+	for record: Dictionary in changes.get("changed", {}).get("creature_types", {}).values():
+		if record.has("from_area") and not out.has(int(record.from_area)):
+			out.append(int(record.from_area))
+	return out
 
 
 ## An unchanged area has no file. False when it cannot be written.
@@ -123,7 +152,14 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 			continue
 		var record := Record.new()
 		record.set_up(data, list, index)
-		record.take(data, changed.get(str(index), {}))
+		var given: Dictionary = changed.get(str(index), {})
+		record.copy_of = int(given.get("copy_of", Record.ADDED))
+		record.from_area = int(given.get("from_area", Record.ADDED))
+		if list == "item_types":
+			for text: String in Record.TEXTS:
+				if changes.get("names", {}).get(text, {}).has(str(index)):
+					record.texts[text] = changes.names[text][str(index)]
+		record.take(data, given)
 		_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):
 		if data.has(list, int(addition.get("copy_of", -1))):

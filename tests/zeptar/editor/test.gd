@@ -32,6 +32,7 @@ func _run() -> void:
 		await _unchanged(dock, int(number))
 	await _changed(dock)
 	await _shared(dock)
+	await _borrowed(dock)
 	await _scripts(dock)
 	await _play(dock)
 	await _package(dock)
@@ -126,10 +127,44 @@ func _shared(dock: Dock) -> void:
 	_check("the kinds of item and object are opened", shared != null and sword != null and sword.name == "SHORT SWORD 0"
 			and _find(shared, "object_types", 38) != null and not dock._area_part.visible)
 	sword.set("weight", 5)
+	var blank := _find(shared, "item_types", 70)
+	blank.set("starts_from", 3)
+	blank.set("item_name", "Moon Blade")
+	blank.set("price", 9)
+	_check("  a new item starts as another", blank.get("weight") == _find(shared, "item_types", 3).get("weight") and blank.title() == "Moon Blade")
+	AreaChanges.write(ModFiles.folder() + "/shared.json", {"format": 1, "names": {"creatures": {"140": "Marsh Imp"}}})
 	EditorInterface.save_scene()
 	await _frames(2)
 	_check("  and saved in shared.json", AreaChanges.read(ModFiles.folder() + "/shared.json")
-			== {"format": 1.0, "changed": {"item_types": {"0": {"weight": 5.0}}}})
+			== {"format": 1.0, "changed": {"item_types": {"0": {"weight": 5.0}, "70": {"copy_of": 3.0, "price": 9.0}}},
+			"names": {"items": {"70": "Moon Blade"}, "creatures": {"140": "Marsh Imp"}}})
+	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, AreaChanges.read(ModFiles.folder() + "/shared.json"))
+	_check("  and made again from the mod", _find(again, "item_types", 70).texts == {"items": "Moon Blade"} and _find(again, "item_types", 70).copy_of == 3)
+	again.free()
+
+
+# A kind of creature of area 1's in area 17
+func _borrowed(dock: Dock) -> void:
+	dock.open_area(17)
+	await _frames(5)
+	Game.export_area(1, PackedStringArray())
+	var area := dock.current_area()
+	var guardian := dock.add_creature_from(area, 1, 10, Space.position_to_godot([309320, 262144, 257600]))
+	await _frames(3)
+	var number := int(guardian.all_values().type)
+	_check("a creature of another area's is added", guardian._visual is MeshInstance3D and guardian.title() == "GUARDIAN"
+			and area.kind(number).get("max_hp") == 480)
+	_check("  another of its kind takes no other number", int(dock.add_creature_from(area, 1, 10, guardian.position).all_values().type) == number)
+	area.kind(number).set("max_hp", 90)
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  and is in the mod", AreaChanges.read(ModFiles.area_file(17)).changed.creature_types[str(number)]
+			== {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0})
+	dock.open_area(17)
+	await _frames(5)
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  opened and saved again, the same", AreaChanges.read(ModFiles.area_file(17)).changed.creature_types[str(number)].from_area == 1.0)
 
 
 # A script for a creature, made and written by the test, and one for the mod

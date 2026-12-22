@@ -29,6 +29,38 @@ func records() -> Array[Record]:
 	return out
 
 
+## The kinds of creature things here can be: the area's own, and those the mod took from other areas
+func creature_kinds() -> Array:
+	return range(area_data().count("creature_types")).filter(func(type: int) -> bool: return creature_model(type) != null)
+
+
+func creature_title(type: int) -> String:
+	var source := _source_of(type)
+	return source[0].creature_type_name(source[1])
+
+
+## null when the area has no such kind: the number is free
+func creature_model(type: int) -> Mesh:
+	var source := _source_of(type)
+	return source[0].model("creature_%d" % source[1])
+
+
+## The record of a kind of creature
+func kind(type: int) -> Record:
+	for record in records():
+		if record.list == "creature_types" and record.index == type:
+			return record
+	return null
+
+
+# [AreaData, number]: where a kind of creature's model and name are
+func _source_of(type: int) -> Array:
+	var record := kind(type)
+	if record == null or record.copy_of == Record.ADDED:
+		return [area_data(), type]
+	return [AreaData.of(record.from_area) if record.from_area != Record.ADDED else area_data(), record.copy_of]
+
+
 ## Where a list's new records go
 func folder(list: String) -> Node:
 	var found := get_node_or_null(NodePath(FOLDERS[list]))

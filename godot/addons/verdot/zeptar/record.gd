@@ -9,6 +9,9 @@ extends Node3D
 const Space := preload("space.gd")
 const AreaData := preload("area_data.gd")
 const ADDED := -1
+## Shown in the Inspector, by what the mod's names call them
+const TEXTS := {"items": "item_name", "descriptions": "item_description"}
+const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
 const ModFiles := preload("mod_files.gd")
 ## What each list's behaviour extends; other lists have none
 const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "ZeptarCreatureBehavior",
@@ -16,7 +19,9 @@ const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "Z
 
 @export_storage var list := ""
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
-@export_storage var copy_of := ADDED ## (added) the number of the one it is a copy of
+@export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
+@export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
+@export_storage var texts := {}      ## (an item's kind) "items" or "descriptions" -> what the mod calls it
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
@@ -54,16 +59,25 @@ func take(data: AreaData, changes: Dictionary) -> void:
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
 func disc_values() -> Dictionary:
+	if from_area != ADDED:
+		return AreaData.of(from_area).record(list, copy_of) if AreaData.of(from_area).problem == "" else {}
 	return disc_values_in(_data()) if _data() != null else {}
 
 
 func disc_values_in(data: AreaData) -> Dictionary:
-	return data.record(list, copy_of if index == ADDED else index) if data.problem == "" else {}
+	return data.record(list, copy_of if copy_of != ADDED else index) if data.problem == "" else {}
 
 
 ## Every field, changed or not
 func all_values() -> Dictionary:
 	return disc_values().merged(values, true)
+
+
+## What it is, by the mod's own name for it if there is one
+func title() -> String:
+	if list == "creatures":
+		return _area().creature_title(int(all_values().type))
+	return texts.get("items", _data().name_of(list, all_values(), index))
 
 
 func can_move() -> bool:
@@ -87,7 +101,7 @@ func refresh() -> void:
 		return
 	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
 	var now := all_values()
-	var mesh := data.model(data.model_name(list, now))
+	var mesh: Mesh = _area().creature_model(int(now.type)) if list == "creatures" else data.model(data.model_name(list, now))
 	if mesh != null:
 		_visual = _mesh_node(mesh)
 	elif can_move():
@@ -158,7 +172,7 @@ func _marker() -> Node3D:
 	body.material_override = material
 	body.position.y = 0.2
 	var label := Label3D.new()
-	label.text = _data().name_of(list, all_values())
+	label.text = title()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.004
 	label.position.y = 0.45
@@ -179,10 +193,28 @@ func _get_property_list() -> Array[Dictionary]:
 	if BEHAVIOURS.has(list):
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.gd"})
+	for text in _texts():
+		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
+				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
+	if list == "item_types":
+		out.append({"name": "starts_from", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_ENUM,
+				"hint_string": "Itself:%d,%s" % [ADDED, ",".join(data.named("items").map(func(item: int) -> String:
+						return _choice(data.item_name(item), item)))]})
 	for field: String in data.fields(list):
 		if not AreaData.PLACED.has(field):
 			out.append(_property(data, field))
 	return out
+
+
+# Which of TEXTS it has
+func _texts() -> Array:
+	if list != "item_types":
+		return []
+	return ["items", "descriptions"] if index >= FIRST_DESCRIBED else ["items"]
+
+
+static func _choice(title_of: String, number: int) -> String:
+	return "%s (%d):%d" % [title_of.replace(",", " ").replace(":", " "), number, number]
 
 
 func _property(data: AreaData, field: String) -> Dictionary:
@@ -210,8 +242,8 @@ func _choices(data: AreaData, field: String) -> String:
 		["creatures", "drop_items"]:
 			numbers = [AreaData.NOTHING] + data.named("items")
 		["creatures", "type"]:
-			numbers = data.first_with("creature_types", "kind").values()
-			name_it = data.creature_type_name
+			numbers = _area().creature_kinds()
+			name_it = _area().creature_title
 		["creature_types", "kind"]:
 			numbers = [AreaData.NOTHING] + data.named("creatures")
 			name_it = data.creature_name
@@ -221,7 +253,7 @@ func _choices(data: AreaData, field: String) -> String:
 		if not numbers.has(int(now)):
 			numbers.append(int(now)) # (what the disc has here, whatever it is)
 	return ",".join(numbers.map(func(number: int) -> String:
-			return "%s (%d):%d" % [String(name_it.call(number)).replace(",", " ").replace(":", " "), number, number]))
+			return _choice(name_it.call(number), number)))
 
 
 func _get(property: StringName) -> Variant:
@@ -230,15 +262,33 @@ func _get(property: StringName) -> Variant:
 		return null
 	if property == &"what":
 		var number := "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
-		return "%s (%s)" % [data.name_of(list, all_values(), index), number]
+		return "%s (%s)" % [title(), number]
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		return behaviour
+	if property == &"starts_from" and list == "item_types":
+		return copy_of
+	var text: Variant = TEXTS.find_key(String(property))
+	if text != null and _texts().has(text):
+		return texts.get(text, data.item_name(index) if text == "items" else "")
 	return _whole(all_values()[String(property)]) if _is_shown(property) else null
 
 
 func _set(property: StringName, value: Variant) -> bool:
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		behaviour = value
+		return true
+	if property == &"starts_from" and list == "item_types":
+		copy_of = value
+		values = {} # (what was changed was of the one before)
+		notify_property_list_changed()
+		return true
+	var text: Variant = TEXTS.find_key(String(property))
+	if text != null and _texts().has(text) and _data() != null:
+		texts = texts.duplicate()
+		if value == "" or (text == "items" and value == _data().item_name(index)):
+			texts.erase(text)
+		else:
+			texts[text] = value
 		return true
 	if not _is_shown(property):
 		return false
@@ -259,11 +309,17 @@ func _set(property: StringName, value: Variant) -> bool:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property == &"script_file"
+	return _is_shown(property) or property in [&"script_file", &"starts_from", &"item_name", &"item_description"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
 	if property == &"script_file":
+		return ""
+	if property == &"starts_from":
+		return ADDED
+	if property == &"item_name":
+		return _data().item_name(index)
+	if property == &"item_description":
 		return ""
 	return _whole(disc_values()[String(property)]) if _is_shown(property) else null
 

@@ -93,7 +93,13 @@ Stage 4
       can keep the player from being hurt.
 - [ ] Switching the areas' own built-in events off; the player's magic as something with a script and numbers.
 
-Stages 5 and 6: not begun.
+Stage 5
+- [x] New items from the 11 blank numbers (`copy_of`), names and descriptions (`names`, `port/mods/message_table.hpp`),
+      kinds of creature from other areas with model, textures, sounds and actions (`from_area`). Test: the `additions` part
+      of `tools/scripts_test/run.py`; in the editor: an item's name and Starts From, Add Creature From Area.
+- [ ] Models of items, objects and creatures from glTF; icons from PNG.
+
+Stage 6: not begun.
 
 ## Learnt
 
@@ -118,3 +124,7 @@ Stages 5 and 6: not begun.
 - Hitting the maid (creature 48 of area 17) starts her talk, which waits for a button: test damage on another creature.
 - To build Zeptar's worktree with this repository as it is, uncommitted: `-DST_VERDOT_SOURCE=<verdot>
   -DST_VERDOT_PREBUILT=<holyland>/out/verdot`.
+- A creature that is there, attacks and is not drawn has `visibility` 3. Area 17's own code sets that for places under 56
+  (but type 1) until item 298 is used: look at borrowed creatures in another area.
+- Areas have their own versions of creature_pick_move and the step function: hook what they all call
+  (`creature_pick_weighted_script`), not their callers.

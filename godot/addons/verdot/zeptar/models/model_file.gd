@@ -9,10 +9,15 @@ extends RefCounted
 const PosedMesh := preload("posed_mesh.gd")
 const TextureSheet := preload("texture_sheet.gd")
 
-## What a kind of model can have. `sheet`: its texture's size in pixels; `at`, `palette`: where they lie in the video
-## memory, 16-bit pixels, before the game moves them to a free place; `bytes`: of the model with its poses.
-const ITEM := {"sheet": Vector2i(128, 32), "at": Vector2i(896, 0), "palette": Vector2i(0, 496), "poses": false, "bytes": 48 << 10}
-const CREATURE := {"sheet": Vector2i(128, 224), "at": Vector2i(320, 256), "palette": Vector2i(256, 480), "poses": true, "bytes": 128 << 10}
+## What a kind of model can have. `sheet`: its texture's size in pixels; `poses`: animations; `bytes`: of the model with
+## its poses.
+const ITEM := {"sheet": Vector2i(128, 128), "poses": false, "bytes": 48 << 10}
+const OBJECT := {"sheet": Vector2i(128, 128), "poses": true, "bytes": 64 << 10}
+const CREATURE := {"sheet": Vector2i(256, 128), "poses": true, "bytes": 128 << 10}
+
+const NOWHERE := Vector2i(0, 512) # in the video memory, under its end: Zeptar finds the picture a place
+const ANY_PALETTE := 0x8000       # (a face's texture words, until then)
+const ANY_PAGE := 0x880
 
 const MOST_POINTS := 2000 # (the game has room for 2048 in one mesh)
 const UNITS := 1000.0     # to a metre
@@ -47,9 +52,9 @@ func _init(path: String, kind: Dictionary) -> void:
 	if sheet.shrunk < 1.0:
 		notes.append("%s: its pictures are made %d%% of their size to fit in %d by %d pixels." % [path.get_file(), roundi(sheet.shrunk * 100),
 				kind.sheet.x, kind.sheet.y])
-	textures = _with_room(_tim(sheet, kind))
-	var mesh := _mesh_bytes(sheet, kind)
-	model = _with_room(_animated(mesh) if kind.poses else _still(mesh))
+	textures = _with_room(_tim(sheet))
+	var mesh := _mesh_bytes(sheet)
+	model = _with_room(_animated(mesh) if kind == CREATURE or _moves() else _still(mesh))
 	if model.size() > kind.bytes:
 		problem = "%s takes %d KB as a model of the game's; %d is the most. Give it fewer points or animations." % [path.get_file(), model.size() >> 10, kind.bytes >> 10]
 
@@ -134,24 +139,26 @@ static func _to_units(point: Vector3) -> Vector3i:
 	return Vector3i((Vector3(point.x, -point.y, -point.z) * UNITS).round()).clampi(-32768, 32767)
 
 
+func _moves() -> bool:
+	return _poses.size() > 1
+
+
 # ---- The game's formats ----------------------------------------------------------------------------------------------
 
 # The mesh: a header, one part's header, its faces, points and normals (Zeptar's port/area_file/area_models.cpp)
-func _mesh_bytes(sheet: TextureSheet, kind: Dictionary) -> PackedByteArray:
+func _mesh_bytes(sheet: TextureSheet) -> PackedByteArray:
 	const PART_HEADER := 40
 	const SEE_THROUGH := 2 # (of the PS1's drawing command)
 	var normals := {} # the game's -> its number
 	var faces := StreamPeerBuffer.new()
 	var count := 0
-	var clut: int = kind.palette.y << 6 | kind.palette.x >> 4
-	var page: int = kind.at.x >> 6 | (kind.at.y >> 8) << 4 | 0x80 # (256 colours)
 	for triangle in _mesh.triangles:
 		var material := _mesh.materials[triangle.material]
 		var code := SEE_THROUGH if material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 0
 		var orders := [[2, 1, 0], [0, 1, 2]] if material.cull_mode == BaseMaterial3D.CULL_DISABLED else [[2, 1, 0]]
 		for side in orders.size():
-			var uvs := _pixels_of(triangle, orders[side], sheet, kind.at)
-			for word: int in [uvs[0], clut, uvs[1], page, uvs[2], code << 8]:
+			var uvs := _pixels_of(triangle, orders[side], sheet)
+			for word: int in [uvs[0], ANY_PALETTE, uvs[1], ANY_PAGE, uvs[2], code << 8]:
 				faces.put_u16(word)
 			for i: int in orders[side]:
 				var normal := Vector3i((triangle.corners[i].normal * Vector3(1, -1, -1) * 4096.0 * (1 if side == 0 else -1)).round())
@@ -176,7 +183,7 @@ func _mesh_bytes(sheet: TextureSheet, kind: Dictionary) -> PackedByteArray:
 
 
 # The three corners' texture coordinates, moved by whole pictures to where the picture is
-func _pixels_of(triangle: PosedMesh.Triangle, order: Array, sheet: TextureSheet, at: Vector2i) -> Array:
+func _pixels_of(triangle: PosedMesh.Triangle, order: Array, sheet: TextureSheet) -> Array:
 	var low := Vector2.INF
 	for corner in triangle.corners:
 		low = low.min(corner.uv)
@@ -185,7 +192,7 @@ func _pixels_of(triangle: PosedMesh.Triangle, order: Array, sheet: TextureSheet,
 			if uv.x > 1.001 or uv.y > 1.001:
 				_note("A picture is repeated across a triangle, which the game cannot do: cut the triangle, or draw it repeated.")
 			var pixel := sheet.pixel_of(triangle.material, uv)
-			return pixel.x + (at.x & 63) * 2 | (pixel.y + (at.y & 255)) << 8)
+			return pixel.x | pixel.y << 8)
 
 
 func _note(text: String) -> void:
@@ -251,15 +258,15 @@ static func _with_room(member: PackedByteArray) -> PackedByteArray:
 	return member
 
 
-# The PlayStation's picture file: a palette and the pixels, each with its place in the video memory
-static func _tim(sheet: TextureSheet, kind: Dictionary) -> PackedByteArray:
+# The PlayStation's picture file: a palette and the pixels
+static func _tim(sheet: TextureSheet) -> PackedByteArray:
 	const BLOCK_HEADER := 12
 	var out := StreamPeerBuffer.new()
 	out.put_u32(0x10)
 	out.put_u32(9) # (256 colours, with its palette)
-	for block: Array in [[kind.palette, Vector2i(TextureSheet.COLOURS, 1), sheet.palette], [kind.at, Vector2i(sheet.size.x / 2, sheet.size.y), sheet.pixels]]:
-		out.put_u32(BLOCK_HEADER + block[2].size())
-		for word: int in [block[0].x, block[0].y, block[1].x, block[1].y]:
+	for block: Array in [[Vector2i(TextureSheet.COLOURS, 1), sheet.palette], [Vector2i(sheet.size.x / 2, sheet.size.y), sheet.pixels]]:
+		out.put_u32(BLOCK_HEADER + block[1].size())
+		for word: int in [NOWHERE.x, NOWHERE.y, block[0].x, block[0].y]:
 			out.put_u16(word)
-		out.put_data(block[2])
+		out.put_data(block[1])
 	return out.data_array

@@ -11,10 +11,13 @@ const AreaData := preload("area_data.gd")
 const ADDED := -1
 ## What else changes with a model of the mod's: the field and what it is then (a free number for an item's)
 const MODEL_FIELDS := {"item_types": "model", "creature_types": "vram_tag_count"}
+const DRAWN: Array[String] = ["item_types", "object_types", "creature_types"]     # can be drawn with a glTF file
+const STARTING: Array[String] = ["item_types", "object_types"] # can start as a copy of another
 ## Shown in the Inspector, by what the mod's names call them
 const TEXTS := {"items": "item_name", "descriptions": "item_description"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
 const ModFiles := preload("mod_files.gd")
+const SharedKinds := preload("shared_kinds.gd")
 ## What each list's behaviour extends; other lists have none
 const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "ZeptarCreatureBehavior",
 		"objects": "ZeptarObjectBehavior", "item_types": "ZeptarItemBehavior"}
@@ -81,6 +84,8 @@ func all_values() -> Dictionary:
 func title() -> String:
 	if list == "creatures":
 		return _area().creature_title(int(all_values().type))
+	if list == "items":
+		return SharedKinds.item_name(_data(), int(all_values().item))
 	return texts.get("items", _data().name_of(list, all_values(), index))
 
 
@@ -105,7 +110,8 @@ func refresh() -> void:
 		return
 	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
 	var now := all_values()
-	var mesh: Mesh = _area().creature_model(int(now.type)) if list == "creatures" else data.model(data.model_name(list, now))
+	var mesh: Mesh = _area().creature_model(int(now.type)) if list == "creatures" else data.model(data.model_name(list, now)) \
+			if list == "blocks" else SharedKinds.mesh(data, list, now)
 	if mesh != null:
 		_visual = _mesh_node(mesh)
 	elif can_move():
@@ -197,20 +203,24 @@ func _get_property_list() -> Array[Dictionary]:
 	if BEHAVIOURS.has(list):
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.gd"})
-	if MODEL_FIELDS.has(list):
+	if DRAWN.has(list):
 		out.append({"name": "drawn_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.glb,*.gltf"})
 	for text in _texts():
 		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
 				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
-	if list == "item_types":
+	if STARTING.has(list):
 		out.append({"name": "starts_from", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_ENUM,
-				"hint_string": "Itself:%d,%s" % [ADDED, ",".join(data.named("items").map(func(item: int) -> String:
-						return _choice(data.item_name(item), item)))]})
+				"hint_string": "Itself:%d,%s" % [ADDED, ",".join(_kinds_to_start_from(data).map(func(number: int) -> String:
+						return _choice(data.name_of(list, {}, number), number)))]})
 	for field: String in data.fields(list):
 		if not AreaData.PLACED.has(field):
 			out.append(_property(data, field))
 	return out
+
+
+func _kinds_to_start_from(data: AreaData) -> Array:
+	return data.named("items") if list == "item_types" else range(data.count(list))
 
 
 # Which of TEXTS it has
@@ -242,12 +252,12 @@ func _property(data: AreaData, field: String) -> Dictionary:
 # "" for a field that is only a number
 func _choices(data: AreaData, field: String) -> String:
 	var numbers := []
-	var name_it := data.item_name
+	var name_it := func(item: int) -> String: return SharedKinds.item_name(data, item)
 	match [list, field]:
 		["items", "item"]:
-			numbers = data.named("items")
+			numbers = SharedKinds.named_items(data)
 		["creatures", "drop_items"]:
-			numbers = [AreaData.NOTHING] + data.named("items")
+			numbers = [AreaData.NOTHING] + SharedKinds.named_items(data)
 		["creatures", "type"]:
 			numbers = _area().creature_kinds()
 			name_it = _area().creature_title
@@ -272,9 +282,9 @@ func _get(property: StringName) -> Variant:
 		return "%s (%s)" % [title(), number]
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		return behaviour
-	if property == &"drawn_with" and MODEL_FIELDS.has(list):
+	if property == &"drawn_with" and DRAWN.has(list):
 		return model_file
-	if property == &"starts_from" and list == "item_types":
+	if property == &"starts_from" and STARTING.has(list):
 		return copy_of
 	var text: Variant = TEXTS.find_key(String(property))
 	if text != null and _texts().has(text):
@@ -286,10 +296,10 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		behaviour = value
 		return true
-	if property == &"drawn_with" and MODEL_FIELDS.has(list):
+	if property == &"drawn_with" and DRAWN.has(list):
 		_draw_with(value)
 		return true
-	if property == &"starts_from" and list == "item_types":
+	if property == &"starts_from" and STARTING.has(list):
 		copy_of = value
 		values = {} # (what was changed was of the one before)
 		_draw_with(model_file)
@@ -324,6 +334,8 @@ func _set(property: StringName, value: Variant) -> bool:
 # An item's own model needs a number no other has; a creature's textures are one column of the game's video memory
 func _draw_with(file: String) -> void:
 	model_file = file
+	if not MODEL_FIELDS.has(list):
+		return
 	var field: String = MODEL_FIELDS[list]
 	var all := values.duplicate(true)
 	all.erase(field)

@@ -74,7 +74,7 @@ func _models() -> void:
 		highest = mini(highest, creature.model.decode_s16(creature.model.decode_u32(frames + creature.model.decode_u8(at + 2) * 4) + 2))
 	_check("  which hops as high as the file's", lengths == 4096 and highest in range(-500, -390))
 	var item := ModelFile.new(FIGURE, ModelFile.ITEM)
-	_check("  an item of it", item.problem == "" and item.model.decode_u32(8) == 12 and not item.notes.is_empty())
+	_check("  an item of it", item.problem == "" and item.model.decode_u32(8) == 12 and item.model.decode_u32(4) == 0)
 	_check("  what is no glTF file says so", ModelFile.new("res://project.godot", ModelFile.ITEM).problem != "")
 
 
@@ -177,6 +177,14 @@ func _shared(dock: Dock) -> void:
 	EditorInterface.save_scene()
 	var second := ModFiles.folder() + "/files/COM/ITEM.T/%04d.bin" % (int(sword.get("model")) * 2)
 	_check("  two items have two", second != model and FileAccess.file_exists(second))
+	var statue := _find(shared, "object_types", 230)
+	statue.set("starts_from", 2)
+	statue.set("drawn_with", FIGURE)
+	EditorInterface.save_scene()
+	_check("  an object has a model and a picture", FileAccess.file_exists(ModFiles.folder() + "/files/COM/MO.T/0690.bin")
+			and FileAccess.file_exists(ModFiles.folder() + "/files/COM/MO.T/0692.bin"))
+	statue.set("drawn_with", "")
+	statue.set("starts_from", -1)
 	sword.set("drawn_with", "")
 	EditorInterface.save_scene()
 	_check("  and one no longer wanted is taken away", not FileAccess.file_exists(second) and FileAccess.file_exists(model))
@@ -194,6 +202,11 @@ func _borrowed(dock: Dock) -> void:
 	_check("a creature of another area's is added", guardian._visual is MeshInstance3D and guardian.title() == "GUARDIAN"
 			and area.kind(number).get("max_hp") == 480)
 	_check("  another of its kind takes no other number", int(dock.add_creature_from(area, 1, 10, guardian.position).all_values().type) == number)
+	var blade := area.records().filter(func(record: Record) -> bool: return record.list == "items")[0] as Record
+	blade.set("item", 70)
+	await _frames(2)
+	_check("  the mod's item is drawn in an area", blade.title() == "Moon Blade" and blade._visual.mesh.get_aabb().size.y > 2.4)
+	blade.set("item", blade.disc_values().item)
 	area.kind(number).set("max_hp", 90)
 	area.kind(number).set("drawn_with", FIGURE)
 	await _frames(2)

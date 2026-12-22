@@ -6,7 +6,8 @@ extends RefCounted
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
 const LIST := "made_models.json"
-const VERSION := 1 # of what model_file.gd makes: a new one makes them all again
+const OBJECTS := "files/COM/MO.T"
+const VERSION := 2 # of what model_file.gd makes: a new one makes them all again
 
 
 ## Makes what the mod's changes ask for (a record's "model_file"); what is wrong or not as in the file goes in `notes`.
@@ -44,17 +45,24 @@ static func files() -> PackedStringArray:
 	return out
 
 
-## The member after it: "files/COM/ITEM.T/0070.bin" -> ".../0071.bin"
+## The member with its picture: "files/COM/ITEM.T/0070.bin" -> ".../0071.bin"
 static func textures_of(file: String) -> String:
-	return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + 1]
+	var after := 2 if file.begins_with(OBJECTS) else 1 # (an object's second is its sounds)
+	return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + after]
 
 
 # The model's file in the mod -> {source, kind}
 static func _wanted() -> Dictionary:
 	const ITEM_MEMBERS := 2
+	const OBJECT_MEMBERS := 3
 	const CREATURE_MEMBERS := 5
 	var out := {}
-	var items: Dictionary = _read(ModFiles.area_file(ModFiles.SHARED)).get("changed", {}).get("item_types", {})
+	var shared: Dictionary = _read(ModFiles.area_file(ModFiles.SHARED)).get("changed", {})
+	var items: Dictionary = shared.get("item_types", {})
+	var objects: Dictionary = shared.get("object_types", {})
+	for type: String in objects:
+		if objects[type].has("model_file"):
+			out["%s/%04d.bin" % [OBJECTS, int(type) * OBJECT_MEMBERS]] = {"source": objects[type].model_file, "kind": ModelFile.OBJECT}
 	for record: Dictionary in items.values():
 		if record.has("model_file") and int(record.get("model", -1)) >= 0:
 			out["files/COM/ITEM.T/%04d.bin" % (int(record.model) * ITEM_MEMBERS)] = {"source": record.model_file, "kind": ModelFile.ITEM}

@@ -41,8 +41,33 @@ func creature_title(type: int) -> String:
 
 ## null when the area has no such kind: the number is free
 func creature_model(type: int) -> Mesh:
+	var own := kind(type)
+	if own != null and own.model_file != "":
+		return area_data().model_in(own.model_file)
 	var source := _source_of(type)
 	return source[0].model("creature_%d" % source[1])
+
+
+## Draws the things here again: a kind's model has changed
+func draw_again() -> void:
+	for record in records():
+		if record.is_inside_tree():
+			record.refresh()
+
+
+## A number for the model of the mod's that `of` has: one no item of the disc's or the mod's uses; -1 when there is none
+func free_item_model(of: Record) -> int:
+	const MODELS := 127 # (0 to 126: the game keeps a place for each)
+	var taken := {}
+	for item in area_data().count("item_types"):
+		taken[int(area_data().record("item_types", item).get("model", -1))] = true
+	for record in records():
+		if record != of and record.list == "item_types":
+			taken[int(record.all_values().model)] = true
+	for number in MODELS:
+		if not taken.has(number):
+			return number
+	return -1
 
 
 ## The record of a kind of creature

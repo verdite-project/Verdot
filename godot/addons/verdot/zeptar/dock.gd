@@ -7,6 +7,7 @@ const AreaChanges := preload("area_changes.gd")
 const AreaData := preload("area_data.gd")
 const BehaviourFiles := preload("behaviour_files.gd")
 const Game := preload("game.gd")
+const MadeModels := preload("models/made_models.gd")
 const ModFiles := preload("mod_files.gd")
 const Record := preload("record.gd")
 const Space := preload("space.gd")
@@ -106,11 +107,21 @@ func save_area(area: Area) -> void:
 	if not AreaChanges.write(file, changes):
 		say("%s cannot be written: the changes were not saved." % file)
 	elif changes.is_empty():
+		_make_models()
 		say("%s: as on the disc, so there is nothing to save." % area.name)
 	elif not ModFiles.exists() and not ModFiles.set_details({}):
 		say("%s/mod.json cannot be written." % ModFiles.folder())
 	else:
+		_make_models()
 		say("Saved the changes to %s." % file)
+
+
+# (also when nothing was changed here: the glTF files may have been)
+func _make_models() -> void:
+	var notes := PackedStringArray()
+	MadeModels.update(notes)
+	for note in notes:
+		say(note)
 
 
 # ---- Areas -----------------------------------------------------------------------------------------------------------
@@ -416,7 +427,11 @@ func _mod_tab() -> Control:
 func make_package(to: String) -> void:
 	if current_area() != null:
 		EditorInterface.save_scene()
+	_make_models()
+	var made := MadeModels.files()
 	for file in ModFiles.whole_members():
+		if made.has(file):
+			continue
 		say("%s may hold the game's own data: share its changes alone, as a .delta." % file)
 	var problem := ModFiles.make_package(to)
 	say(problem if problem != "" else "Made %s. Drop it on Zeptar's window to install it." % to)

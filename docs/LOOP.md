@@ -97,7 +97,10 @@ Stage 5
 - [x] New items from the 11 blank numbers (`copy_of`), names and descriptions (`names`, `port/mods/message_table.hpp`),
       kinds of creature from other areas with model, textures, sounds and actions (`from_area`). Test: the `additions` part
       of `tools/scripts_test/run.py`; in the editor: an item's name and Starts From, Add Creature From Area.
-- [ ] Models of items, objects and creatures from glTF; icons from PNG.
+- [x] Models of items and creatures from glTF, skeletons and blend shapes baked into poses (`zeptar/models/`, Drawn With in
+      the Inspector). Seen in the game: both, the creature with its animation.
+- [ ] Models of objects (they have no textures of their own: 512 to 639 by 0 to 255 of the video memory is free in 35 of the 36
+      areas); icons from PNG; the weapon in the player's hand (FDAT 484 + model * 4).
 
 Stage 6: not begun.
 

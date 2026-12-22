@@ -9,6 +9,8 @@ extends Node3D
 const Space := preload("space.gd")
 const AreaData := preload("area_data.gd")
 const ADDED := -1
+## What else changes with a model of the mod's: the field and what it is then (a free number for an item's)
+const MODEL_FIELDS := {"item_types": "model", "creature_types": "vram_tag_count"}
 ## Shown in the Inspector, by what the mod's names call them
 const TEXTS := {"items": "item_name", "descriptions": "item_description"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
@@ -22,6 +24,7 @@ const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "Z
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions" -> what the mod calls it
+@export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
@@ -55,6 +58,7 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	values = all
 	if changes.has("behaviour"):
 		behaviour = ModFiles.folder().path_join(changes.behaviour)
+	model_file = changes.get("model_file", model_file)
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -193,6 +197,9 @@ func _get_property_list() -> Array[Dictionary]:
 	if BEHAVIOURS.has(list):
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.gd"})
+	if MODEL_FIELDS.has(list):
+		out.append({"name": "drawn_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
+				"hint_string": "*.glb,*.gltf"})
 	for text in _texts():
 		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
 				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
@@ -265,6 +272,8 @@ func _get(property: StringName) -> Variant:
 		return "%s (%s)" % [title(), number]
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		return behaviour
+	if property == &"drawn_with" and MODEL_FIELDS.has(list):
+		return model_file
 	if property == &"starts_from" and list == "item_types":
 		return copy_of
 	var text: Variant = TEXTS.find_key(String(property))
@@ -277,9 +286,13 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"script_file" and BEHAVIOURS.has(list):
 		behaviour = value
 		return true
+	if property == &"drawn_with" and MODEL_FIELDS.has(list):
+		_draw_with(value)
+		return true
 	if property == &"starts_from" and list == "item_types":
 		copy_of = value
 		values = {} # (what was changed was of the one before)
+		_draw_with(model_file)
 		notify_property_list_changed()
 		return true
 	var text: Variant = TEXTS.find_key(String(property))
@@ -308,12 +321,26 @@ func _set(property: StringName, value: Variant) -> bool:
 	return true
 
 
+# An item's own model needs a number no other has; a creature's textures are one column of the game's video memory
+func _draw_with(file: String) -> void:
+	model_file = file
+	var field: String = MODEL_FIELDS[list]
+	var all := values.duplicate(true)
+	all.erase(field)
+	if file != "":
+		all[field] = 1 if list == "creature_types" else _area().free_item_model(self)
+	if all.get(field) == int(disc_values()[field]):
+		all.erase(field)
+	values = all
+	_area().draw_again()
+
+
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"starts_from", &"item_name", &"item_description"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"starts_from", &"item_name", &"item_description"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
-	if property == &"script_file":
+	if property == &"script_file" or property == &"drawn_with":
 		return ""
 	if property == &"starts_from":
 		return ADDED

@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Space := preload("space.gd")
+const PosedMesh := preload("models/posed_mesh.gd")
 const CACHE := "res://.zeptar" # (Godot leaves a folder with a dot alone)
 const SHARED := -1                  # not an area: the kinds of item and object all areas share
 const NOTHING := 0xFFFF        # an item's or a kind's number for none
@@ -11,6 +12,7 @@ const NOTHING := 0xFFFF        # an item's or a kind's number for none
 const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation"]
 const PLACED_LISTS: Array[String] = ["creatures", "objects", "items"] # what can be moved, added and taken away
 
+static var _read_files := {} # glTF file -> [when it was written, Mesh or null]
 static var _read := {} # area number -> AreaData, shared by all that show it
 
 var number := 0
@@ -150,6 +152,14 @@ func model_name(list: String, values: Dictionary) -> String:
 ## null when there is no such model
 func model(node_name: String) -> Mesh:
 	return _models.get(node_name)
+
+
+## A glTF file of the project's as one mesh, standing as it does without an animation; null when it cannot be read
+static func model_in(file: String) -> Mesh:
+	var stamp := FileAccess.get_modified_time(file)
+	if not _read_files.has(file) or _read_files[file][0] != stamp:
+		_read_files[file] = [stamp, PosedMesh.new(ProjectSettings.globalize_path(file)).as_mesh()]
+	return _read_files[file][1]
 
 
 ## How far along a ray (Godot's space) what is walked on is first met; INF when it is not

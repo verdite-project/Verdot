@@ -6,11 +6,14 @@ extends EditorPlugin
 const Area := preload("res://addons/verdot/zeptar/area.gd")
 const AreaChanges := preload("res://addons/verdot/zeptar/area_changes.gd")
 const Dock := preload("res://addons/verdot/zeptar/dock.gd")
+const Figure := preload("make_figure.gd")
 const Game := preload("res://addons/verdot/zeptar/game.gd")
+const ModelFile := preload("res://addons/verdot/zeptar/models/model_file.gd")
 const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
 const Record := preload("res://addons/verdot/zeptar/record.gd")
 const Space := preload("res://addons/verdot/zeptar/space.gd")
 const PLAY_S := 40.0
+const FIGURE := "res://models/figure.glb"
 
 var _failed := 0
 var _checked := 0
@@ -26,6 +29,7 @@ func _run() -> void:
 	Game.choose_path(Game.DISC, OS.get_environment("TEST_DISC"))
 	var dock: Dock = EditorInterface.get_base_control().find_children("Verdot", "VBoxContainer", true, false)[0]
 	_space()
+	_models()
 	dock.list_areas()
 	_check("the areas are listed", dock._all_areas.size() == 36)
 	for number in OS.get_environment("TEST_AREAS").split(","):
@@ -48,6 +52,30 @@ func _space() -> void:
 	for facing in range(0, 4096, 37):
 		ok = ok and Space.facing_to_game(Basis.from_euler(Space.facing_to_godot(facing))) == facing
 	_check("turns go to Godot's space and back", ok)
+
+
+# A glTF file with a skeleton, two animations and a see-through part, as a creature and as an item of the game's
+func _models() -> void:
+	DirAccess.make_dir_recursive_absolute("res://models")
+	_check("a glTF file is made", Figure.write(FIGURE) == OK)
+	var creature := ModelFile.new(FIGURE, ModelFile.CREATURE)
+	_check("  a creature of it", creature.problem == "" and creature.model.decode_u32(0) + 4 == creature.model.size())
+	const CLIPS_AT := 20
+	var clip := func(number: int) -> int: return creature.model.decode_u32(CLIPS_AT + number * 4)
+	var hop: int = clip.call(0) # (the one with no number)
+	_check("  with its animations at their numbers", creature.model.decode_u32(hop) == 5 and creature.model.decode_u32(clip.call(1)) == 10
+			and clip.call(2) == hop)
+	var lengths := 0
+	var highest := 0
+	var frames := creature.model.decode_u32(12)
+	for key in 5:
+		var at := creature.model.decode_u32(hop + 4 + key * 4)
+		lengths += creature.model.decode_u16(at)
+		highest = mini(highest, creature.model.decode_s16(creature.model.decode_u32(frames + creature.model.decode_u8(at + 2) * 4) + 2))
+	_check("  which hops as high as the file's", lengths == 4096 and highest in range(-500, -390))
+	var item := ModelFile.new(FIGURE, ModelFile.ITEM)
+	_check("  an item of it", item.problem == "" and item.model.decode_u32(8) == 12 and not item.notes.is_empty())
+	_check("  what is no glTF file says so", ModelFile.new("res://project.godot", ModelFile.ITEM).problem != "")
 
 
 func _unchanged(dock: Dock, number: int) -> void:
@@ -132,15 +160,26 @@ func _shared(dock: Dock) -> void:
 	blank.set("item_name", "Moon Blade")
 	blank.set("price", 9)
 	_check("  a new item starts as another", blank.get("weight") == _find(shared, "item_types", 3).get("weight") and blank.title() == "Moon Blade")
+	blank.set("drawn_with", FIGURE)
 	AreaChanges.write(ModFiles.folder() + "/shared.json", {"format": 1, "names": {"creatures": {"140": "Marsh Imp"}}})
 	EditorInterface.save_scene()
 	await _frames(2)
 	_check("  and saved in shared.json", AreaChanges.read(ModFiles.folder() + "/shared.json")
-			== {"format": 1.0, "changed": {"item_types": {"0": {"weight": 5.0}, "70": {"copy_of": 3.0, "price": 9.0}}},
+			== {"format": 1.0, "changed": {"item_types": {"0": {"weight": 5.0}, "70": {"copy_of": 3.0, "price": 9.0,
+			"model": float(blank.get("model")), "model_file": FIGURE}}},
 			"names": {"items": {"70": "Moon Blade"}, "creatures": {"140": "Marsh Imp"}}})
 	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, AreaChanges.read(ModFiles.folder() + "/shared.json"))
 	_check("  and made again from the mod", _find(again, "item_types", 70).texts == {"items": "Moon Blade"} and _find(again, "item_types", 70).copy_of == 3)
 	again.free()
+	var model := ModFiles.folder() + "/files/COM/ITEM.T/%04d.bin" % (int(blank.get("model")) * 2)
+	_check("  with a model of its own", FileAccess.file_exists(model) and blank.get("model") != _find(shared, "item_types", 3).get("model"))
+	sword.set("drawn_with", FIGURE)
+	EditorInterface.save_scene()
+	var second := ModFiles.folder() + "/files/COM/ITEM.T/%04d.bin" % (int(sword.get("model")) * 2)
+	_check("  two items have two", second != model and FileAccess.file_exists(second))
+	sword.set("drawn_with", "")
+	EditorInterface.save_scene()
+	_check("  and one no longer wanted is taken away", not FileAccess.file_exists(second) and FileAccess.file_exists(model))
 
 
 # A kind of creature of area 1's in area 17
@@ -156,10 +195,14 @@ func _borrowed(dock: Dock) -> void:
 			and area.kind(number).get("max_hp") == 480)
 	_check("  another of its kind takes no other number", int(dock.add_creature_from(area, 1, 10, guardian.position).all_values().type) == number)
 	area.kind(number).set("max_hp", 90)
+	area.kind(number).set("drawn_with", FIGURE)
+	await _frames(2)
+	_check("  it is drawn as the mod's model", guardian._visual is MeshInstance3D and guardian._visual.mesh.get_aabb().size.y > 2.4)
 	EditorInterface.save_scene()
 	await _frames(2)
 	_check("  and is in the mod", AreaChanges.read(ModFiles.area_file(17)).changed.creature_types[str(number)]
-			== {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0})
+			== {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0, "model_file": FIGURE})
+	_check("  with its model", FileAccess.file_exists(ModFiles.folder() + "/files/CHR1/M17.T/%04d.bin" % (number * 5)))
 	dock.open_area(17)
 	await _frames(5)
 	EditorInterface.save_scene()

@@ -60,20 +60,26 @@ Work copies (this loop's own): `../verdot-wt/holyland` (branch `feat/verdot-repo
 Stage 1
 - [x] Repository with the plugin's 16 commits of history; files checked the same as Holyland's.
 - [x] One folder a game; a new project asks for its game (`games.gd`), the other game's folder gets a `.gdignore`.
-- [ ] Holyland uses this repository: submodule `third_party/verdot`; delete its `editor/godot`, `verdot/`,
-      `tools/verdot_build.py`, `tools/map_editor_test.py`, `tests/map_editor`. To change with it: `CMakeLists.txt` (about
-      lines 930-960), `packaging/payload.sh`, `tools/release_local.sh`, `.github/workflows/release.yml`,
-      `port/verdot/verdot.cpp:45` and `port/include/port/verdot.h` (scripts are now in
-      `res://addons/verdot/holyland/api`), `tests/verdot_project_test.cpp`. The library's `BUILT_FROM` stamp changes with
-      the moved inputs: do not rebuild Godot for that.
-- [ ] Holyland refuses a mod whose `mod.json` has a "game" that is not `holyland`.
+- [x] Holyland uses this repository: submodule `third_party/verdot`. Its `.gitmodules` names
+      `https://github.com/verdite-project/verdot.git`, which does not exist yet: the owner has to make it and push before
+      anyone else can build that branch. Proven in the game: a mod's script runs from the new place.
+- [x] Holyland leaves out and refuses a mod whose `mod.json` has a "game" that is not `holyland`.
 
 Stage 2
-- [x] `port/mods/archive.hpp`: an archive with members replaced or added (unit test, ASan + UBSan).
-- [ ] The rebuilt archives on the disc: after its last sector (207528), found by `port_disc_find`, read by
-      `port_disc_read_raw` (`port/platform/disc.c`; all of the game's and the menus' reads go through the two).
-- [ ] `port/mods/mods.hpp`: `mods/<id>/mod.json`, `files/CHR1/M17.T/0005.bin`; on and off; overlaps; needs and after.
-- [ ] Changes-only files; save states only with the same mods; Mods page; native code mods.
+- [x] `port/mods/archive.hpp`, `port/include/port/disc_files.h`: archives with members replaced or added, on the disc
+      itself for all that read it.
+- [x] `port/mods/mod_list.hpp`, `port/include/port/mods.h`, `docs/MODS.md`: the mods folder, on and off, needs and after,
+      conflicts, another game's left out, `--mods DIR|none`.
+- [x] `.delta` files (`--mod-changes`), exact states only with the same mods, the Mods page (`player_menu_mods` test).
+- [x] The maid as a mod: 27 of 27 pictures the same as from the patched disc; sanitizer run clean in the mods' code.
+- [ ] Native code mods; packages (`.stmod`) and installing them.
+
+Stage 3
+- [x] `port/area_file`: an area's lists and the shared ones read and changed by field; mods' `maps/017.json` and
+      `shared.json`. Seen in the game: a creature moved and one added.
+- [ ] `--map-export AREA|list:DIR`: map.json (`export_json` is written) and map.glb (world parts, collision, creatures,
+      objects, items, by name).
+- [ ] The Zeptar side of the plugin: open an area, move things, save the changes, Play Here.
 
 ## Learnt
 
@@ -86,3 +92,10 @@ Stage 2
 - Do not search the whole disk with `find /`: slow.
 - Shadow Tower's archives: the maid's files are members `kind * 5` (model) and `+ 1` (textures) of `CHR<area / 10>/M<area>.T`
   for (area, kind) (17, 1), (26, 1), (27, 4).
+- Zeptar's full test suite takes 105 s with `ctest -j4`. A sanitizer run needs `ASAN_OPTIONS=halt_on_error=0` and
+  `UBSAN_OPTIONS=halt_on_error=0:suppressions=...` (`render_pipeline.c:170` sorts nothing: an old report).
+- To see the maid's place in area 17: `--start st --auto-key-test
+  50:flag:14,60:warp:17:316720:260544:256900:1156 --headless --dump-frames DIR`. A creature appears only when the player is
+  over 4096 units away.
+- Object models are `MO.T` members type * 3, item models `ITEM.T` members model * 2 (+ 1 its textures); textures of an area
+  are images one after another (its rectangle twice, then pixels; 0xFFFF ends) in `FDAT.T` 481, area * 10 and + 6.

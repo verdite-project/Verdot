@@ -1,0 +1,100 @@
+## A creature in play. A handle, not the creature: once it is gone (dead and cleared away, or its area left) `alive` is
+## false, and anything else asked of it is 0 and a line in the log.
+class_name ZeptarCreature
+extends RefCounted
+
+const GameLink := preload("game_link.gd")
+
+var handle: int
+
+## In play and not dying
+var alive: bool:
+	get:
+		return GameLink.yes("creature_alive", [handle])
+var hp: int:
+	get:
+		return _number("hp")
+	set(to):
+		GameLink.ask("creature_set_hp", [handle, maxi(to, 1)])
+var max_hp: int:
+	get:
+		return _number("max_hp")
+## The game's number for its kind, by which the game names it; -1 for one the game does not name
+var kind: int:
+	get:
+		return _number("kind")
+var name: String:
+	get:
+		return GameLink.text("creature_name", [handle])
+## Its place in the area's creatures (Verdot's number for it)
+var place: int:
+	get:
+		return _number("place")
+## Its place in the area's creature types
+var type: int:
+	get:
+		return _number("type")
+## Where it stands, in metres. Set: it is there at once, whether there is a floor or not
+var position: Vector3:
+	get:
+		return GameLink.place("creature_position", [handle])
+	set(to):
+		GameLink.ask("creature_move_to", [handle, to])
+## Which way it faces, degrees as in Verdot's areas. Set: at once
+var facing: float:
+	get:
+		return GameLink.degrees_of(_number("facing"), true)
+	set(to):
+		GameLink.ask("creature_turn", [handle, GameLink.turn_of(to, true), true])
+## How far the player is along the ground, in metres
+var player_distance: float:
+	get:
+		return _number("player_distance") / 1000.0
+## The number of the action it does now, -1 between two
+var action: int:
+	get:
+		return _number("action")
+
+
+func _init(of := 0) -> void:
+	handle = of
+
+
+## As a hit of the player's for just that many hit points: it flinches, dies, drops things and counts as killed, and one
+## the game talks to answers it. One the game keeps from harm is not hurt. No on_hurt is called for it.
+func hurt(amount: int) -> void:
+	GameLink.ask("creature_hurt", [handle, clampi(amount, 0, 32767)])
+
+
+func kill() -> void:
+	hurt(32767)
+
+
+## The actions its type has, by the game's numbers for what they do (0 to 2 stand or move, 16 and up attack, 64 flinches,
+## 80 dies; the rest are the area's own). The same number may be there more than once.
+func actions() -> Array[int]:
+	return GameLink.numbers("creature_actions", [handle])
+
+
+## Begins one now: its place in actions(). Turn it first (turn_to), as an action that moves goes where it is turned to.
+func act(which: int) -> void:
+	GameLink.ask("creature_act", [handle, which])
+
+
+## What its actions turn it to, from where it stands
+func turn_to(at: Vector3) -> void:
+	var to := at - position
+	GameLink.ask("creature_turn", [handle, GameLink.turn_of(rad_to_deg(atan2(to.x, to.z)), false), false])
+
+
+## Drops an item where it stands
+func drop(item: int) -> void:
+	GameLink.ask("creature_drop", [handle, item])
+
+
+func is_same(other: ZeptarCreature) -> bool:
+	return other != null and other.handle == handle
+
+
+func _number(what: String) -> int:
+	return GameLink.number("creature_get", [handle, what])

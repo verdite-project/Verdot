@@ -5,6 +5,7 @@ extends RefCounted
 
 const Space := preload("space.gd")
 const CACHE := "res://.zeptar" # (Godot leaves a folder with a dot alone)
+const SHARED := -1                  # not an area: the kinds of item and object all areas share
 const NOTHING := 0xFFFF        # an item's or a kind's number for none
 ## Worked out from where the node stands, so not in the Inspector
 const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation"]
@@ -22,7 +23,7 @@ var _ground := {} # a part -> TriangleMesh of what is walked on, made when first
 
 
 static func folder_of(area: int) -> String:
-	return "%s/%03d" % [CACHE, area]
+	return "%s/%03d" % [CACHE, maxi(area, 0)] # (each area's file has the shared lists too)
 
 
 static func is_exported(area: int) -> bool:
@@ -50,7 +51,7 @@ func _init(area: int) -> void:
 		problem = "Area %d's files in %s are not this plugin's. Open it again from the Verdot dock." % [area, CACHE]
 		return
 	_json = read
-	title = _json.title
+	title = _json.title if area != SHARED else "Items and Object Kinds"
 	_read_models()
 
 
@@ -73,6 +74,11 @@ func fields(list: String) -> Dictionary:
 	return _json.lists[list].fields
 
 
+## The lists a scene of it shows
+func edited_lists() -> Array:
+	return ["item_types", "object_types"] if number == SHARED else ["creatures", "objects", "items", "creature_types", "blocks"]
+
+
 ## How many of the list the area can hold
 func room(list: String) -> int:
 	return int(_json.lists[list].room)
@@ -92,9 +98,13 @@ func first_with(list: String, field: String) -> Dictionary:
 	return out
 
 
-## What a thing is, for its node and label: "SKELETON", "Object 38"
-func name_of(list: String, values: Dictionary) -> String:
+## What a thing is, for its node and label: "SKELETON", "Object 38". `index`: its number, for the shared kinds
+func name_of(list: String, values: Dictionary, index := -1) -> String:
 	match list:
+		"item_types":
+			return item_name(index)
+		"object_types":
+			return "Object %d" % index
 		"creatures":
 			return creature_type_name(int(values.type))
 		"creature_types":

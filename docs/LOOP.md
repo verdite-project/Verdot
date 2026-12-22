@@ -77,9 +77,21 @@ Stage 2
 Stage 3
 - [x] `port/area_file`: an area's lists and the shared ones read and changed by field; mods' `maps/017.json` and
       `shared.json`. Seen in the game: a creature moved and one added.
-- [ ] `--map-export AREA|list:DIR`: map.json (`export_json` is written) and map.glb (world parts, collision, creatures,
-      objects, items, by name).
-- [ ] The Zeptar side of the plugin: open an area, move things, save the changes, Play Here.
+- [x] `--area-export AREA|list:DIR` (area.json, area.glb), `--teleport-to`, and the Zeptar side of the plugin: open an
+      area, move, add, remove and change things, save only the changes, Play Here (`tools/zeptar_editor_test.py`).
+- [x] The kinds of item and object all areas share, as a scene of their own (`shared.json`).
+
+Stage 4
+- [x] Decomp branch `feat/mod-hooks` (submodule of the Zeptar worktree): the mods' hooks. It has to be pushed before
+      Zeptar's branch can be built by anyone else, as does Verdot (`third_party/verdot`).
+- [x] `port/include/port/scripts.h`, `port/scripts/`, `game/st_scripts.c`: Godot on a thread of its own; events, 40
+      functions, `save` as the last part of the save file, reload while playing, errors and endless loops stopped.
+- [x] `godot/addons/verdot/zeptar/api/`: the `Zeptar*` classes. Test: `tools/scripts_test/run.py` (`mods_scripts`).
+- [x] Editor: a script for a creature, kind, object or item, and the mod's; Play Here turns mods on, reloads scripts, and
+      can keep the player from being hurt.
+- [ ] Switching the areas' own built-in events off; the player's magic as something with a script and numbers.
+
+Stages 5 and 6: not begun.
 
 ## Learnt
 
@@ -99,3 +111,8 @@ Stage 3
   over 4096 units away.
 - Object models are `MO.T` members type * 3, item models `ITEM.T` members model * 2 (+ 1 its textures); textures of an area
   are images one after another (its rectangle twice, then pixels; 0xFFFF ends) in `FDAT.T` 481, area * 10 and + 6.
+- The game's own sources are compiled with `-Dlong=int`: no system header with integer types, no `long long`, in what they
+  include (`PortScriptsInt`), and `__builtin_snprintf` for `snprintf`.
+- Hitting the maid (creature 48 of area 17) starts her talk, which waits for a button: test damage on another creature.
+- To build Zeptar's worktree with this repository as it is, uncommitted: `-DST_VERDOT_SOURCE=<verdot>
+  -DST_VERDOT_PREBUILT=<holyland>/out/verdot`.

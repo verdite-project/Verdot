@@ -9,10 +9,15 @@ extends Node3D
 const Space := preload("space.gd")
 const AreaData := preload("area_data.gd")
 const ADDED := -1
+const ModFiles := preload("mod_files.gd")
+## What each list's behaviour extends; other lists have none
+const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "ZeptarCreatureBehavior",
+		"objects": "ZeptarObjectBehavior", "item_types": "ZeptarItemBehavior"}
 
 @export_storage var list := ""
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
 @export_storage var copy_of := ADDED ## (added) the number of the one it is a copy of
+@export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
 var _visual: Node3D
@@ -23,7 +28,7 @@ func set_up(data: AreaData, in_list: String, number: int) -> void:
 	list = in_list
 	index = number
 	_place(disc_values_in(data))
-	name = "%s %d" % [data.name_of(list, disc_values_in(data)), number]
+	name = "%s %d" % [data.name_of(list, disc_values_in(data), number), number]
 
 
 ## Makes it a new thing, a copy of the disc's number `of`
@@ -43,6 +48,8 @@ func take(data: AreaData, changes: Dictionary) -> void:
 		if data.fields(list).has(field) and not AreaData.PLACED.has(field):
 			all[field] = changes[field]
 	values = all
+	if changes.has("behaviour"):
+		behaviour = ModFiles.folder().path_join(changes.behaviour)
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -76,7 +83,7 @@ func refresh() -> void:
 	_visual = null
 	_walked = null
 	var data := _data()
-	if data == null or data.problem != "" or not is_inside_tree() or list == "creature_types":
+	if data == null or data.problem != "" or not is_inside_tree() or data.number == AreaData.SHARED or list == "creature_types":
 		return
 	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
 	var now := all_values()
@@ -169,6 +176,9 @@ func _get_property_list() -> Array[Dictionary]:
 	if data == null or data.problem != "" or list == "":
 		return out
 	out.append({"name": "what", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY})
+	if BEHAVIOURS.has(list):
+		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
+				"hint_string": "*.gd"})
 	for field: String in data.fields(list):
 		if not AreaData.PLACED.has(field):
 			out.append(_property(data, field))
@@ -220,11 +230,16 @@ func _get(property: StringName) -> Variant:
 		return null
 	if property == &"what":
 		var number := "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
-		return "%s (%s)" % [data.name_of(list, all_values()), number]
+		return "%s (%s)" % [data.name_of(list, all_values(), index), number]
+	if property == &"script_file" and BEHAVIOURS.has(list):
+		return behaviour
 	return _whole(all_values()[String(property)]) if _is_shown(property) else null
 
 
 func _set(property: StringName, value: Variant) -> bool:
+	if property == &"script_file" and BEHAVIOURS.has(list):
+		behaviour = value
+		return true
 	if not _is_shown(property):
 		return false
 	var disc: Variant = _whole(disc_values()[String(property)])
@@ -244,10 +259,12 @@ func _set(property: StringName, value: Variant) -> bool:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property)
+	return _is_shown(property) or property == &"script_file"
 
 
 func _property_get_revert(property: StringName) -> Variant:
+	if property == &"script_file":
+		return ""
 	return _whole(disc_values()[String(property)]) if _is_shown(property) else null
 
 

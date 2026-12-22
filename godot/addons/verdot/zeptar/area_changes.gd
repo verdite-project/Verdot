@@ -1,9 +1,10 @@
-## The mod's side of an area: <mod>/maps/NNN.json, only what differs from the disc's (its format: Zeptar's docs/MODS.md).
+## The mod's side of an area: <mod>/maps/NNN.json (the shared kinds': <mod>/shared.json), only what differs from the disc's (its format: Zeptar's docs/MODS.md).
 ## Made from a scene, and a scene made from it.
 @tool
 extends RefCounted
 
 const Area := preload("area.gd")
+const ModFiles := preload("mod_files.gd")
 const AreaData := preload("area_data.gd")
 const Record := preload("record.gd")
 const Space := preload("space.gd")
@@ -18,8 +19,8 @@ static func scene_of(area: int, changes: Dictionary) -> Area:
 	if data.problem != "":
 		root.free()
 		return null
-	root.name = "Area %03d" % area
-	for list: String in Area.FOLDERS:
+	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Objects"
+	for list: String in data.edited_lists():
 		var folder := Node3D.new()
 		folder.name = Area.FOLDERS[list]
 		folder.set_meta("_edit_lock_", true)
@@ -37,6 +38,9 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	var seen := {}
 	for record in root.records():
 		var difference := difference_of(root, record)
+		if difference.has("behaviour") and difference.behaviour.begins_with("res://"):
+			notes.append("%s: its script is not in the mod's folder, %s, so it is left out." % [record.name, ModFiles.folder()])
+			difference.erase("behaviour")
 		if record.index == Record.ADDED:
 			difference["copy_of"] = record.copy_of
 			added.get_or_add(record.list, []).append(difference)
@@ -44,7 +48,10 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		seen[[record.list, record.index]] = true
 		if not difference.is_empty():
 			changed.get_or_add(record.list, {})[str(record.index)] = difference
-	var out := {"format": 1, "area": root.number}
+	var out := {"format": 1}
+	if root.number != AreaData.SHARED:
+		out["area"] = root.number
+	var empty := out.size()
 	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added]]:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
@@ -54,7 +61,7 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		if added[list].size() > most:
 			notes.append("%s: the game has room for %d new ones here; the last %d will be left out." % [
 					Area.FOLDERS[list], most, added[list].size() - most])
-	return out if out.size() > 2 else {}
+	return out if out.size() > empty else {}
 
 
 static func read(path: String) -> Dictionary:
@@ -76,6 +83,8 @@ static func write(path: String, changes: Dictionary) -> bool:
 ## The fields of a record that are not the disc's (an added one's: not its original's)
 static func difference_of(root: Node3D, record: Record) -> Dictionary:
 	var out := record.values.duplicate(true)
+	if record.behaviour != "":
+		out["behaviour"] = record.behaviour.trim_prefix(ModFiles.folder() + "/")
 	if not record.can_move():
 		return out
 	var disc := record.disc_values()
@@ -133,7 +142,7 @@ static func _put(record: Record, folder: Node3D) -> void:
 
 static func _removed(data: AreaData, seen: Dictionary, notes: PackedStringArray) -> Dictionary:
 	var out := {}
-	for list: String in Area.FOLDERS:
+	for list: String in data.edited_lists():
 		var gone := range(data.count(list)).filter(func(index: int) -> bool:
 				return data.has(list, index) and not seen.has([list, index]))
 		if gone.is_empty():
@@ -141,7 +150,7 @@ static func _removed(data: AreaData, seen: Dictionary, notes: PackedStringArray)
 		if AreaData.PLACED_LISTS.has(list):
 			out[list] = gone
 		else:
-			notes.append("%s cannot be taken out of an area: they stay as they are on the disc." % Area.FOLDERS[list])
+			notes.append("%s cannot be taken out: they stay as they are on the disc." % Area.FOLDERS[list])
 	return out
 
 

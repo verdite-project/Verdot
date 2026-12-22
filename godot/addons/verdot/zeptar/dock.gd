@@ -5,11 +5,13 @@ extends VBoxContainer
 const Area := preload("area.gd")
 const AreaChanges := preload("area_changes.gd")
 const AreaData := preload("area_data.gd")
+const BehaviourFiles := preload("behaviour_files.gd")
 const Game := preload("game.gd")
 const ModFiles := preload("mod_files.gd")
 const Record := preload("record.gd")
 const Space := preload("space.gd")
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
+const SHARED_LINE := "Items and Object Kinds (All Areas)"
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
 
 var undo: EditorUndoRedoManager
@@ -19,6 +21,7 @@ var _areas := ItemList.new()
 var _filter := LineEdit.new()
 var _area_part := VBoxContainer.new()
 var _walked := CheckBox.new()
+var _invincible := CheckBox.new()
 var _what := OptionButton.new()
 var _counts := Label.new()
 var _said := RichTextLabel.new()
@@ -56,7 +59,7 @@ func current_area() -> Area:
 
 ## (the plugin, when another scene is shown)
 func show_area(area: Area) -> void:
-	_area_part.visible = area != null and area.area_data().problem == ""
+	_area_part.visible = area != null and area.number != AreaData.SHARED and area.area_data().problem == ""
 	_what.clear()
 	if _area_part.visible:
 		_walked.set_pressed_no_signal(area.show_walked)
@@ -83,7 +86,7 @@ func count() -> void:
 
 ## Opens an area: taken from the disc the first time, with the mod's changes to it
 func open_area(number: int) -> void:
-	var path := "%s/%03d.tscn" % [SCENES, number]
+	var path := "%s/%03d.tscn" % [SCENES, number] if number != AreaData.SHARED else SCENES + "/items_and_objects.tscn"
 	if not EditorInterface.get_open_scenes().has(path) and not _make_scene(number, path):
 		return
 	EditorInterface.open_scene_from_path(path)
@@ -93,7 +96,7 @@ func open_area(number: int) -> void:
 ## (the plugin, when the scene was saved) writes the mod's changes to the area
 func save_area(area: Area) -> void:
 	if area.area_data().problem != "":
-		say("Area %d's changes were not saved: %s" % [area.number, area.area_data().problem])
+		say("%s: the changes were not saved: %s" % [area.name, area.area_data().problem])
 		return
 	var notes := PackedStringArray()
 	var changes := AreaChanges.of_scene(area, notes)
@@ -101,9 +104,9 @@ func save_area(area: Area) -> void:
 	for note in notes:
 		say(note)
 	if not AreaChanges.write(file, changes):
-		say("%s cannot be written: the area's changes were not saved." % file)
+		say("%s cannot be written: the changes were not saved." % file)
 	elif changes.is_empty():
-		say("Area %d is as on the disc: nothing to save." % area.number)
+		say("%s: as on the disc, so there is nothing to save." % area.name)
 	elif not ModFiles.exists() and not ModFiles.set_details({}):
 		say("%s/mod.json cannot be written." % ModFiles.folder())
 	else:
@@ -123,6 +126,9 @@ func _areas_tab() -> Control:
 	_areas.item_activated.connect(func(item: int) -> void: open_area(_areas.get_item_metadata(item)))
 	tab.add_child(_areas)
 	tab.add_child(_button("Open", _open_chosen))
+	var behaviour := _button("Behaviour", edit_behaviour)
+	behaviour.tooltip_text = "Opens the selected creature's, object's or item's script, made first when it has none"
+	tab.add_child(behaviour)
 	tab.add_child(_area_part)
 	_area_part.add_child(HSeparator.new())
 	_walked.text = "Show Collision"
@@ -139,6 +145,10 @@ func _areas_tab() -> Control:
 			add_record(current_area(), _what.get_selected_metadata(), _ahead(current_area()))))
 	_area_part.add_child(add)
 	_area_part.add_child(_counts)
+	_invincible.text = "Invincible"
+	_invincible.tooltip_text = "Creatures cannot hurt the player in Play Here"
+	_invincible.button_pressed = true
+	_area_part.add_child(_invincible)
 	var play := _button("Play Here", play_here)
 	play.tooltip_text = "Saves the area and starts Zeptar where the view is, again if it is running"
 	_area_part.add_child(play)
@@ -156,6 +166,8 @@ func list_areas() -> void:
 
 func _fill_areas() -> void:
 	_areas.clear()
+	if not _all_areas.is_empty() and (_filter.text == "" or SHARED_LINE.containsn(_filter.text)):
+		_areas.set_item_metadata(_areas.add_item(SHARED_LINE), AreaData.SHARED)
 	for area: Dictionary in _all_areas:
 		var line := "%02d  %s" % [area.area, String(area.title).capitalize()]
 		if _filter.text == "" or line.containsn(_filter.text):
@@ -170,7 +182,7 @@ func _open_chosen() -> void:
 
 func _make_scene(number: int, path: String) -> bool:
 	var problems := PackedStringArray()
-	if not Game.export_area(number, problems):
+	if not Game.export_area(maxi(number, 0), problems):
 		say(problems[0])
 		return false
 	var root := AreaChanges.scene_of(number, AreaChanges.read(ModFiles.area_file(number)))
@@ -239,12 +251,14 @@ func _ahead(area: Area) -> Vector3:
 ## Saves the area and starts the game where the view is, on the floor under it
 func play_here(more: PackedStringArray = []) -> void:
 	var area := current_area()
-	if area == null:
+	if area == null or area.number == AreaData.SHARED:
 		say("Open an area to play in.")
 		return
 	if Game.missing() != "":
 		say(Game.missing())
 		return
+	if _invincible.button_pressed:
+		more = more + PackedStringArray(["--invincible"])
 	EditorInterface.save_scene()
 	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
 	var down := area.area_data().distance_along(camera.origin, Vector3.DOWN)
@@ -256,6 +270,42 @@ func play_here(more: PackedStringArray = []) -> void:
 		say("Starting Zeptar in area %d." % area.number)
 	else:
 		say("%s did not start." % Game.path(Game.PROGRAM))
+
+
+## Opens the script of what is selected, made first when it has none
+func edit_behaviour() -> void:
+	var area := current_area()
+	var selected := EditorInterface.get_selection().get_selected_nodes().filter(func(node: Node) -> bool:
+			return node is Record and Record.BEHAVIOURS.has(node.list))
+	if area == null or selected.size() != 1:
+		say("Select one creature, object, creature type or item to give a script.")
+		return
+	var record: Record = selected[0]
+	if record.behaviour == "" or not FileAccess.file_exists(record.behaviour):
+		var path := BehaviourFiles.make_for(record, area)
+		if path != "":
+			undo.create_action("Give a Script", UndoRedo.MERGE_DISABLE, area)
+			undo.add_do_property(record, "behaviour", path)
+			undo.add_undo_property(record, "behaviour", record.behaviour)
+			undo.commit_action()
+			EditorInterface.save_scene()
+		_open_script(path)
+	else:
+		_open_script(record.behaviour)
+
+
+func edit_mod_script() -> void:
+	_open_script(BehaviourFiles.make_main())
+
+
+func _open_script(path: String) -> void:
+	if path == "":
+		say("The script cannot be written in %s." % ModFiles.folder())
+		return
+	EditorInterface.get_resource_filesystem().update_file(path)
+	EditorInterface.edit_script(load(path))
+	EditorInterface.set_main_screen_editor("Script")
+	say("A mod with scripts runs code, so players turn it on themselves. Play Here turns it on for you.")
 
 
 func _game_stopped() -> void:
@@ -280,6 +330,9 @@ func _mod_tab() -> Control:
 		for detail: String in boxes:
 			typed[detail] = boxes[detail].text
 		say("Saved." if ModFiles.set_details(typed) else "%s/mod.json cannot be written." % ModFiles.folder())))
+	var script := _button("Mod's Script", edit_mod_script)
+	script.tooltip_text = "Opens the script that runs for the whole mod, made first when there is none"
+	tab.add_child(script)
 	return tab
 
 

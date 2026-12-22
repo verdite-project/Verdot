@@ -56,12 +56,13 @@ static func forget_exports() -> void:
 
 
 ## Starts the game in an area at a place (the game's space) with the mods in a folder; the one it started before is
-## closed. `more`: other options. False when it did not start.
+## closed. The mods are on, those with scripts too: they are the person's own. `more`: other options. False when it did not start.
 func play(area: int, eyes: Array, heading: int, mods: String, more: PackedStringArray = []) -> bool:
 	stop()
 	var arguments := PackedStringArray(["--disc", path(DISC), "--mods", ProjectSettings.globalize_path(mods), "--start", "st",
-			"--skip-frontend", "--teleport-to", "%d:%d:%d:%d:%d" % [area, eyes[0], eyes[1], eyes[2], heading]])
+			"--skip-frontend", "--teleport-to", "%d:%d:%d:%d:%d" % [area, eyes[0], eyes[1], eyes[2], heading], "--watch-scripts"])
 	arguments.append_array(more)
+	_turn_on(mods)
 	# settings like the person's own, but saves and the rest kept apart from theirs
 	var before := OS.get_environment("ST_DATA_DIR")
 	OS.set_environment("ST_DATA_DIR", _play_folder())
@@ -96,7 +97,7 @@ func stop() -> void:
 func _listen(log_pipe: FileAccess, _stdio: FileAccess) -> void:
 	while log_pipe.is_open() and log_pipe.get_error() == OK:
 		var line := log_pipe.get_line()
-		if line.begins_with("[mods]") or line.begins_with("[state] Teleport") or line.contains("cannot") or line.contains("error"):
+		if line.begins_with("[mods]") or line.begins_with("[scripts]") or line.begins_with("[state] Teleport") or line.contains("cannot") or line.contains("error"):
 			told.emit(line)
 	stopped.emit()
 
@@ -115,6 +116,16 @@ static func _export(what: String, to: String, problems: PackedStringArray) -> bo
 	var lines := "\n".join(output).strip_edges().split("\n")
 	problems.append("Zeptar could not read it from the disc: %s" % lines[-1])
 	return false
+
+
+# (a mod with scripts is off until its player turns it on: mods.json in the data folder)
+static func _turn_on(mods: String) -> void:
+	var on := {}
+	for mod in DirAccess.get_directories_at(mods) if DirAccess.dir_exists_absolute(mods) else PackedStringArray():
+		on[mod] = {"on": true}
+	var file := FileAccess.open(_play_folder().path_join("mods.json"), FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(on))
 
 
 static func _play_folder() -> String:

@@ -1,0 +1,94 @@
+## The game, as a mod's scripts see it: `game` in each behaviour. Items, areas and creatures' places are the game's own
+## numbers, those Verdot shows; places are metres and headings degrees, as in Verdot's areas.
+class_name ZeptarGame
+extends RefCounted
+
+const GameLink := preload("game_link.gd")
+
+
+## A line shown over the game
+func notice(text: String) -> void:
+	GameLink.ask("notice", [text])
+
+
+## A line in the game's log
+func log(text: String) -> void:
+	GameLink.ask("log", [text])
+
+
+## Gives the player `count` of an item (99 are the most carried)
+func give(item: int, count := 1) -> void:
+	GameLink.ask("give", [item, count])
+
+
+## Takes them away; false, and none are taken, when the player has fewer
+func take(item: int, count := 1) -> bool:
+	return GameLink.yes("take", [item, count])
+
+
+## How many of an item the player carries
+func count_of(item: int) -> int:
+	return GameLink.number("count_of", [item])
+
+
+func item_name(item: int) -> String:
+	return GameLink.text("item_name", [item])
+
+
+func attribute_name(which: ZeptarPlayer.Attribute) -> String:
+	return GameLink.text("attribute_name", [which])
+
+
+## The area the player is in
+func area() -> int:
+	return GameLink.number("area")
+
+
+func area_name(of: int) -> String:
+	return GameLink.text("area_name", [of])
+
+
+## Takes the player to a place where the feet stand, at the next frame, with the game's own fade. heading: degrees, 0
+## looks to -Z, as a Godot camera does
+func warp(to_area: int, place: Vector3, heading := 0.0) -> void:
+	GameLink.ask("warp", [to_area, place, GameLink.turn_of(heading, false)])
+
+
+## The creatures in play now
+func creatures() -> Array[ZeptarCreature]:
+	var out: Array[ZeptarCreature] = []
+	for handle in GameLink.numbers("creatures"):
+		out.append(ZeptarCreature.new(handle))
+	return out
+
+
+## Brings the area's creature at `place` in its list into play, where it belongs. False when there is none or it is in
+## play already. Its model may take a moment to load.
+func spawn(place: int) -> bool:
+	return GameLink.yes("spawn", [place])
+
+
+## The object at `place` in an area's list; the area the player is in when none is given
+func object(place: int, in_area := -1) -> ZeptarObject:
+	return ZeptarObject.new((area() if in_area < 0 else in_area) * 256 + place)
+
+
+## One of the game's sounds; volume: 0 to 128
+func play_sound(sound: int, volume := 128) -> void:
+	GameLink.ask("play_sound", [sound, volume])
+
+
+## One of the game's own event flags (0 to 31), which its areas' scripts read; for a mod's own, use `save`
+func flag(number: int) -> bool:
+	return GameLink.yes("flag", [number])
+
+
+func set_flag(number: int, on := true) -> void:
+	GameLink.ask("set_flag", [number, on])
+
+
+## A signal after `seconds` of play (await game.wait(2.0)). A wait ends without it when a save is loaded or the scripts
+## are reloaded: carry on from `save` in on_loaded.
+func wait(seconds: float) -> Signal:
+	var scripts := GameLink.scripts()
+	return scripts.wait(seconds) if scripts != null else Signal()

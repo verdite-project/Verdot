@@ -31,6 +31,8 @@ func _run() -> void:
 	for number in OS.get_environment("TEST_AREAS").split(","):
 		await _unchanged(dock, int(number))
 	await _changed(dock)
+	await _shared(dock)
+	await _scripts(dock)
 	await _play(dock)
 	print("%d of %d failed" % [_failed, _checked])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -115,6 +117,42 @@ func _changed(dock: Dock) -> void:
 	again.free()
 
 
+func _shared(dock: Dock) -> void:
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	var shared := dock.current_area()
+	var sword := _find(shared, "item_types", 0)
+	_check("the kinds of item and object are opened", shared != null and sword != null and sword.name == "SHORT SWORD 0"
+			and _find(shared, "object_types", 38) != null and not dock._area_part.visible)
+	sword.set("weight", 5)
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  and saved in shared.json", AreaChanges.read(ModFiles.folder() + "/shared.json")
+			== {"format": 1.0, "changed": {"item_types": {"0": {"weight": 5.0}}}})
+
+
+# A script for a creature, made and written by the test, and one for the mod
+func _scripts(dock: Dock) -> void:
+	dock.open_area(17)
+	await _frames(5)
+	EditorInterface.get_selection().clear()
+	var oblid := _find(dock.current_area(), "creatures", 5) # (the maid comes only late in the story)
+	oblid.position = Space.position_to_godot([311320, 262144, 257600])
+	EditorInterface.get_selection().add_node(oblid)
+	dock.edit_behaviour()
+	dock.edit_mod_script()
+	await _frames(5)
+	var changed: Dictionary = AreaChanges.read(ModFiles.area_file(17)).changed.creatures["5"]
+	_check("a creature is given a script", changed.get("behaviour") == "scripts/oblid.gd"
+			and FileAccess.get_file_as_string(ModFiles.folder() + "/scripts/oblid.gd").begins_with("extends ZeptarCreatureBehavior"))
+	_check("  and the mod one", ModFiles.details().get("script") == "scripts/main.gd")
+	for path: String in ["scripts/oblid.gd", "scripts/main.gd"]:
+		var script := load(ModFiles.folder().path_join(path)) as GDScript
+		_check("  %s has no errors" % path, script != null and script.reload(true) == OK)
+	FileAccess.open(ModFiles.folder() + "/scripts/oblid.gd", FileAccess.WRITE).store_string(
+			"extends ZeptarCreatureBehavior\n\n\nfunc on_spawn() -> void:\n\tgame.log(\"%s came\" % creature.name)\n")
+
+
 # Zeptar starts at the view with the mod, without a window, and says so
 func _play(dock: Dock) -> void:
 	var said := PackedStringArray()
@@ -129,6 +167,7 @@ func _play(dock: Dock) -> void:
 	await _frames(3)
 	_check("  where the view is, on the floor", "\n".join(said).contains("Teleported: area 17 at 316720 260544 256900"))
 	_check("  with the mod, and nothing wrong in it", "\n".join(said).contains("[mods]") and not "\n".join(said).contains("left out") and not "\n".join(said).contains("cannot"))
+	_check("  and its scripts", "\n".join(said).contains("[scripts] OBLID came"))
 	print("\n".join(said))
 	dock.game.stop()
 

@@ -1,0 +1,43 @@
+## The behaviour of a whole mod: it hears what all of the game does.
+@abstract
+class_name ZeptarModBehavior
+extends ZeptarBehavior
+
+
+## The player used an item from the menu or a quick slot (keys that open a door and stay are not told of). use.used_up
+## says whether one is taken away, and may be changed.
+func on_item_used(_use: ZeptarUse) -> void:
+	pass
+
+
+func on_item_picked_up(_item: int) -> void:
+	pass
+
+
+## A creature came into play
+func on_creature_spawned(_creature: ZeptarCreature) -> void:
+	pass
+
+
+## The player is about to hurt a creature by hit.damage, which may be changed
+func on_creature_hurt(_hit: ZeptarHit) -> void:
+	pass
+
+
+func on_creature_killed(_creature: ZeptarCreature) -> void:
+	pass
+
+
+## The player is about to be hurt by hit.damage, which may be changed (0: not hurt)
+func on_player_hurt(_hit: ZeptarHit) -> void:
+	pass
+
+
+## The player cast magic, by its number (0 to 17: the game's spells)
+func on_magic_cast(_magic: int) -> void:
+	pass
+
+
+## The player used a door, a sign, or any other object
+func on_object_used(_object: ZeptarObject) -> void:
+	pass

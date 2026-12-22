@@ -3,6 +3,7 @@
 extends RefCounted
 
 const MODS := "res://mods"
+const SHARED := -1 # (AreaData.SHARED)
 const GAME := "zeptar" # (mod.json's "game": other games leave the mod out)
 const DETAILS: Array[String] = ["name", "version", "author", "description"]
 
@@ -16,7 +17,7 @@ static func folder() -> String:
 
 
 static func area_file(area: int) -> String:
-	return "%s/maps/%03d.json" % [folder(), area]
+	return "%s/maps/%03d.json" % [folder(), area] if area != SHARED else folder() + "/shared.json"
 
 
 static func details() -> Dictionary:

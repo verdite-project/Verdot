@@ -1,0 +1,266 @@
+## One thing of an area: a creature, an object, an item, a kind of creature, or a block of the map. Where it stands is the
+## node's transform; the rest of its fields are shown in the Inspector as the area's data names them, so a field Zeptar
+## learns of needs nothing here.
+##
+## A copy of the node (Ctrl+D) is a new thing in the area, and deleting the node takes the thing out of it.
+@tool
+extends Node3D
+
+const Space := preload("space.gd")
+const AreaData := preload("area_data.gd")
+const ADDED := -1
+
+@export_storage var list := ""
+@export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
+@export_storage var copy_of := ADDED ## (added) the number of the one it is a copy of
+@export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
+
+var _visual: Node3D
+var _walked: Node3D
+
+
+func set_up(data: AreaData, in_list: String, number: int) -> void:
+	list = in_list
+	index = number
+	_place(disc_values_in(data))
+	name = "%s %d" % [data.name_of(list, disc_values_in(data)), number]
+
+
+## Makes it a new thing, a copy of the disc's number `of`
+func set_up_added(data: AreaData, in_list: String, of: int) -> void:
+	list = in_list
+	index = ADDED
+	copy_of = of
+	_place(disc_values_in(data))
+	name = "New %s" % data.name_of(list, disc_values_in(data))
+
+
+## Changes some of its fields, where it stands with them
+func take(data: AreaData, changes: Dictionary) -> void:
+	_place(changes)
+	var all := values.duplicate(true)
+	for field: String in changes:
+		if data.fields(list).has(field) and not AreaData.PLACED.has(field):
+			all[field] = changes[field]
+	values = all
+
+
+## The record as the disc has it; an added one's original. {} when the area cannot be read.
+func disc_values() -> Dictionary:
+	return disc_values_in(_data()) if _data() != null else {}
+
+
+func disc_values_in(data: AreaData) -> Dictionary:
+	return data.record(list, copy_of if index == ADDED else index) if data.problem == "" else {}
+
+
+## Every field, changed or not
+func all_values() -> Dictionary:
+	return disc_values().merged(values, true)
+
+
+func can_move() -> bool:
+	return AreaData.PLACED_LISTS.has(list)
+
+
+func set_walked_shown(shown: bool) -> void:
+	if _walked != null:
+		_walked.visible = shown
+
+
+## Draws it again: after a value that shows was changed
+func refresh() -> void:
+	for old: Node3D in [_visual, _walked]:
+		if old != null:
+			old.queue_free()
+	_visual = null
+	_walked = null
+	var data := _data()
+	if data == null or data.problem != "" or not is_inside_tree() or list == "creature_types":
+		return
+	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
+	var now := all_values()
+	var mesh := data.model(data.model_name(list, now))
+	if mesh != null:
+		_visual = _mesh_node(mesh)
+	elif can_move():
+		_visual = _marker()
+	if list != "blocks":
+		return
+	rotation = Space.block_turn_to_godot(int(now.turn))
+	if data.model("walked_%d" % now.part) != null:
+		_walked = _mesh_node(data.model("walked_%d" % now.part))
+		_walked.visible = _area().show_walked
+
+
+func _enter_tree() -> void:
+	_tell_copies_apart()
+	refresh.call_deferred()
+
+
+# A duplicated node has its original's number. The one that comes later among the nodes is the copy.
+func _tell_copies_apart() -> void:
+	if index == ADDED or _area() == null or not can_move():
+		return
+	for other in _area().records():
+		if other != self and other.list == list and other.index == index:
+			copy_of = index
+			index = ADDED
+			return
+
+
+func _place(from: Dictionary) -> void:
+	if from.has("position"):
+		position = Space.position_to_godot(from.position)
+	if from.has("facing"):
+		rotation = Space.facing_to_godot(from.facing)
+	if from.has("rotation"):
+		basis = Space.rotation_to_godot(from.rotation)
+	if from.has("turn"):
+		rotation = Space.block_turn_to_godot(int(from.turn))
+
+
+func _area() -> Node:
+	var node := get_parent()
+	while node != null and not node.has_method("area_data"):
+		node = node.get_parent()
+	return node
+
+
+func _data() -> AreaData:
+	return _area().area_data() if _area() != null else null
+
+
+# ---- What is drawn (nodes of ours alone: not in the scene's file, nor in its tree) -----------------------------------
+
+func _mesh_node(mesh: Mesh) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	add_child(node, false, INTERNAL_MODE_BACK)
+	return node
+
+
+# A box with its name, for what the game draws nothing for
+func _marker() -> Node3D:
+	var body := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.4
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.4, 0.6, 1.0)
+	body.mesh = box
+	body.material_override = material
+	body.position.y = 0.2
+	var label := Label3D.new()
+	label.text = _data().name_of(list, all_values())
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.004
+	label.position.y = 0.45
+	label.visibility_range_end = 25.0
+	body.add_child(label)
+	add_child(body, false, INTERNAL_MODE_BACK)
+	return body
+
+
+# ---- The Inspector ---------------------------------------------------------------------------------------------------
+
+func _get_property_list() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var data := _data()
+	if data == null or data.problem != "" or list == "":
+		return out
+	out.append({"name": "what", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY})
+	for field: String in data.fields(list):
+		if not AreaData.PLACED.has(field):
+			out.append(_property(data, field))
+	return out
+
+
+func _property(data: AreaData, field: String) -> Dictionary:
+	const LIMITS := {"u8": "0,255", "s8": "-128,127", "u16": "0,65535", "s16": "-32768,32767", "u32": "0,4294967295", "u4": "0,15"}
+	var choices := _choices(data, field)
+	var kind: Dictionary = data.fields(list)[field]
+	var out := {"name": field, "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_RANGE, "hint_string": LIMITS[kind.type]}
+	if choices != "":
+		out.hint = PROPERTY_HINT_ENUM
+		out.hint_string = choices
+	if kind.count > 1:
+		out.type = TYPE_ARRAY
+		out.hint_string = "%d/%d:%s" % [TYPE_INT, out.hint, out.hint_string]
+		out.hint = PROPERTY_HINT_TYPE_STRING
+	return out
+
+
+# "" for a field that is only a number
+func _choices(data: AreaData, field: String) -> String:
+	var numbers := []
+	var name_it := data.item_name
+	match [list, field]:
+		["items", "item"]:
+			numbers = data.named("items")
+		["creatures", "drop_items"]:
+			numbers = [AreaData.NOTHING] + data.named("items")
+		["creatures", "type"]:
+			numbers = data.first_with("creature_types", "kind").values()
+			name_it = data.creature_type_name
+		["creature_types", "kind"]:
+			numbers = [AreaData.NOTHING] + data.named("creatures")
+			name_it = data.creature_name
+		_:
+			return ""
+	for now: Variant in _as_array(all_values()[field]):
+		if not numbers.has(int(now)):
+			numbers.append(int(now)) # (what the disc has here, whatever it is)
+	return ",".join(numbers.map(func(number: int) -> String:
+			return "%s (%d):%d" % [String(name_it.call(number)).replace(",", " ").replace(":", " "), number, number]))
+
+
+func _get(property: StringName) -> Variant:
+	var data := _data()
+	if data == null or data.problem != "" or list == "":
+		return null
+	if property == &"what":
+		var number := "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
+		return "%s (%s)" % [data.name_of(list, all_values()), number]
+	return _whole(all_values()[String(property)]) if _is_shown(property) else null
+
+
+func _set(property: StringName, value: Variant) -> bool:
+	if not _is_shown(property):
+		return false
+	var disc: Variant = _whole(disc_values()[String(property)])
+	if disc is Array:
+		value = Array(value).map(func(number: Variant) -> int: return 0 if number == null else int(number))
+		value.resize(disc.size()) # (there are as many as the game has)
+		value = value.map(func(number: Variant) -> int: return 0 if number == null else number)
+	var all := values.duplicate(true)
+	if value == disc:
+		all.erase(String(property))
+	else:
+		all[String(property)] = value
+	values = all
+	if is_inside_tree():
+		refresh()
+	return true
+
+
+func _property_can_revert(property: StringName) -> bool:
+	return _is_shown(property)
+
+
+func _property_get_revert(property: StringName) -> Variant:
+	return _whole(disc_values()[String(property)]) if _is_shown(property) else null
+
+
+func _is_shown(property: StringName) -> bool:
+	var data := _data()
+	return data != null and data.problem == "" and list != "" and data.fields(list).has(String(property)) \
+			and not AreaData.PLACED.has(String(property))
+
+
+static func _as_array(value: Variant) -> Array:
+	return value if value is Array else [value]
+
+
+# (JSON's numbers are read as floats)
+static func _whole(value: Variant) -> Variant:
+	return value.map(func(number: Variant) -> int: return int(number)) if value is Array else int(value)

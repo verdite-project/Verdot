@@ -1,0 +1,159 @@
+## Run in the editor by tools/zeptar_editor_test.py, in a copy of the project: opens areas, checks an unchanged one saves
+## nothing, changes one as a person would, saves, opens it again, compares, and plays it in Zeptar.
+@tool
+extends EditorPlugin
+
+const Area := preload("res://addons/verdot/zeptar/area.gd")
+const AreaChanges := preload("res://addons/verdot/zeptar/area_changes.gd")
+const Dock := preload("res://addons/verdot/zeptar/dock.gd")
+const Game := preload("res://addons/verdot/zeptar/game.gd")
+const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
+const Record := preload("res://addons/verdot/zeptar/record.gd")
+const Space := preload("res://addons/verdot/zeptar/space.gd")
+const PLAY_S := 40.0
+
+var _failed := 0
+var _checked := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _frames(20)
+	Game.choose_path(Game.PROGRAM, OS.get_environment("TEST_ZEPTAR"))
+	Game.choose_path(Game.DISC, OS.get_environment("TEST_DISC"))
+	var dock: Dock = EditorInterface.get_base_control().find_children("Verdot", "VBoxContainer", true, false)[0]
+	_space()
+	dock.list_areas()
+	_check("the areas are listed", dock._all_areas.size() == 36)
+	for number in OS.get_environment("TEST_AREAS").split(","):
+		await _unchanged(dock, int(number))
+	await _changed(dock)
+	await _play(dock)
+	print("%d of %d failed" % [_failed, _checked])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _space() -> void:
+	var ok := true
+	for turns: Array in [[0, 256, 0], [1000, 700, 3000], [4000, 900, 1], [10, 3500, 2048]]:
+		var back := Space.rotation_to_godot(Space.rotation_to_game(Space.rotation_to_godot(turns)))
+		ok = ok and back.is_equal_approx(Space.rotation_to_godot(turns))
+	for facing in range(0, 4096, 37):
+		ok = ok and Space.facing_to_game(Basis.from_euler(Space.facing_to_godot(facing))) == facing
+	_check("turns go to Godot's space and back", ok)
+
+
+func _unchanged(dock: Dock, number: int) -> void:
+	dock.open_area(number)
+	await _frames(5)
+	var area := dock.current_area()
+	_check("area %d is opened" % number, area != null and area.number == number and dock._area_part.visible)
+	if area == null:
+		return
+	var data := area.area_data()
+	var blocks := area.records().filter(func(record: Record) -> bool: return record.list == "blocks")
+	var creatures := area.records().filter(func(record: Record) -> bool: return record.list == "creatures")
+	_check("  its blocks and creatures are drawn", blocks.any(func(r: Record) -> bool: return r._visual is MeshInstance3D and r._walked != null)
+			and creatures.all(func(r: Record) -> bool: return r._visual is MeshInstance3D))
+	# what does not fly has a floor just under itself, so the blocks are where and turned as the game has them (aside: many
+	# stand on the line between two blocks, which a ray can slip through)
+	const ASIDE := Vector3(0.011, 0.5, 0.017)
+	var on_floor := creatures.filter(func(r: Record) -> bool: return absf(data.distance_along(r.position + ASIDE, Vector3.DOWN) - ASIDE.y) < 0.05)
+	_check("  the creatures stand on them (%d of %d)" % [on_floor.size(), creatures.size()], on_floor.size() * 2 >= creatures.size())
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  saved unchanged, the mod has nothing of it", not FileAccess.file_exists(ModFiles.area_file(number)))
+
+
+func _changed(dock: Dock) -> void:
+	dock.open_area(17)
+	await _frames(5)
+	var area := dock.current_area()
+	var maid := _find(area, "creatures", 48)
+	_check("its Inspector has the fields but where it stands", _shows(maid, "drop_items") and _shows(maid, "type") and not _shows(maid, "offset"))
+	maid.position += Vector3(0, 0, -1.6)
+	maid.rotation.y = -PI / 2
+	maid.set("drop_items", [266, 65535, 65535])
+	maid.set("spawn_cost", 11)
+	maid.set("spawn_cost", int(maid.disc_values().spawn_cost)) # (as it was: not a change)
+	var kind := _find(area, "creature_types", int(maid.all_values().type))
+	kind.set("max_hp", 777)
+	_find(area, "items", _first(area, "items")).free()
+	var twin := maid.duplicate() as Record
+	maid.get_parent().add_child(twin, true)
+	twin.owner = area
+	twin.position += Vector3(1, 0, 0)
+	_check("a duplicate is a new one", twin.index == Record.ADDED and twin.copy_of == 48)
+	var choice := {}
+	for item in dock._what.item_count:
+		if dock._what.get_item_text(item).begins_with("Item: SHORT SWORD (0)"):
+			choice = dock._what.get_item_metadata(item)
+	var sword := dock.add_record(area, choice, maid.position + Vector3(0, 0, 1))
+	await _frames(3)
+	_check("an item is added", sword.get_parent().name == "Items" and sword.all_values().item == 0)
+	EditorInterface.save_scene()
+	await _frames(2)
+	var json := AreaChanges.read(ModFiles.area_file(17))
+	var changed: Dictionary = json.get("changed", {}).get("creatures", {}).get("48", {})
+	_check("the changes are in the mod", changed == {"position": [312320.0, 262144.0, 257600.0], "facing": 1024.0, "drop_items": [266.0, 65535.0, 65535.0]}
+			and json.changed.creature_types == {str(kind.index): {"max_hp": 777.0}})
+	_check("  the one taken away", json.get("removed", {}).get("items", []).size() == 1 and json.removed.size() == 1)
+	_check("  and the new ones", json.added.creatures.size() == 1 and json.added.creatures[0].copy_of == 48.0
+			and json.added.items.size() == 1 and json.added.items[0].item == 0.0)
+	_check("  with a mod.json for Zeptar", ModFiles.details().get("game") == "zeptar")
+	EditorInterface.reload_scene_from_path(area.scene_file_path)
+	await _frames(5)
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("opened and saved again, the same", AreaChanges.read(ModFiles.area_file(17)) == json)
+	# made again from the mod alone, as in a fresh copy of the project
+	var again := AreaChanges.scene_of(17, json)
+	_check("made again from the mod, the same", AreaChanges._whole(AreaChanges.of_scene(again, PackedStringArray())) == AreaChanges._whole(json))
+	again.free()
+
+
+# Zeptar starts at the view with the mod, without a window, and says so
+func _play(dock: Dock) -> void:
+	var said := PackedStringArray()
+	dock.game.told.connect(func(line: String) -> void: said.append(line), CONNECT_DEFERRED)
+	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d()
+	camera.global_transform = Transform3D(Basis.from_euler(Vector3(0, 1156 * TAU / 4096, 0)), Space.position_to_godot([316720, 259000, 256900]))
+	dock.play_here(["--headless", "--no-audio", "--max-vblanks", "600"])
+	_check("the game starts", dock.game.is_running())
+	var end := Time.get_ticks_msec() + PLAY_S * 1000
+	while dock.game.is_running() and Time.get_ticks_msec() < end:
+		await _frames(1)
+	await _frames(3)
+	_check("  where the view is, on the floor", "\n".join(said).contains("Teleported: area 17 at 316720 260544 256900"))
+	_check("  with the mod, and nothing wrong in it", "\n".join(said).contains("[mods]") and not "\n".join(said).contains("left out") and not "\n".join(said).contains("cannot"))
+	print("\n".join(said))
+	dock.game.stop()
+
+
+func _find(area: Area, list: String, index: int) -> Record:
+	for record in area.records():
+		if record.list == list and record.index == index:
+			return record
+	return null
+
+
+func _first(area: Area, list: String) -> int:
+	return range(area.area_data().count(list)).filter(func(index: int) -> bool: return area.area_data().has(list, index))[0]
+
+
+func _shows(record: Record, field: String) -> bool:
+	return record.get_property_list().any(func(p: Dictionary) -> bool: return p.name == field and p.usage & PROPERTY_USAGE_EDITOR)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _check(what: String, ok: bool) -> void:
+	_checked += 1
+	_failed += int(not ok)
+	print("%s %s" % ["ok  " if ok else "FAIL", what])

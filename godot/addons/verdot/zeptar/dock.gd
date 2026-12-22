@@ -1,31 +1,338 @@
-## The Verdot dock of a Zeptar project
+## The Verdot dock of a Zeptar project: which areas there are, what to add to the one open, playing it, and the mod
 @tool
 extends VBoxContainer
 
+const Area := preload("area.gd")
+const AreaChanges := preload("area_changes.gd")
+const AreaData := preload("area_data.gd")
 const Game := preload("game.gd")
+const ModFiles := preload("mod_files.gd")
+const Record := preload("record.gd")
+const Space := preload("space.gd")
+const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
+const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
 
-var _said := Label.new()
+var undo: EditorUndoRedoManager
+var game := Game.new()
+
+var _areas := ItemList.new()
+var _filter := LineEdit.new()
+var _area_part := VBoxContainer.new()
+var _walked := CheckBox.new()
+var _what := OptionButton.new()
+var _counts := Label.new()
+var _said := RichTextLabel.new()
+var _all_areas := []
 
 
 func _init() -> void:
 	name = "Verdot"
-	_add_path("Zeptar Program", Game.PROGRAM)
-	_add_path("Disc Image", Game.DISC)
-	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = SIZE_EXPAND_FILL
+	add_child(tabs)
+	for tab: Control in [_areas_tab(), _mod_tab(), _setup_tab()]:
+		tabs.add_child(tab)
+	_said.custom_minimum_size.y = 90
+	_said.scroll_following = true
+	_said.selection_enabled = true
 	add_child(_said)
+	game.told.connect(say, CONNECT_DEFERRED)
+	game.stopped.connect(_game_stopped, CONNECT_DEFERRED)
 
 
 func _ready() -> void:
-	_said.text = Game.missing()
+	list_areas()
+	show_area(null)
 
 
-func _add_path(title: String, setting: String) -> void:
-	var label := Label.new()
-	label.text = title
-	add_child(label)
-	var line := LineEdit.new()
-	line.text = Game.path(setting)
-	line.text_changed.connect(func(to: String) -> void:
+func say(line: String) -> void:
+	_said.append_text(line.replace("[", "[lb]") + "\n")
+
+
+## The area in the editor now, null when the scene is something else
+func current_area() -> Area:
+	return EditorInterface.get_edited_scene_root() as Area
+
+
+## (the plugin, when another scene is shown)
+func show_area(area: Area) -> void:
+	_area_part.visible = area != null and area.area_data().problem == ""
+	_what.clear()
+	if _area_part.visible:
+		_walked.set_pressed_no_signal(area.show_walked)
+		_list_kinds(area.area_data())
+		count()
+
+
+## How much of the game's room the area uses
+func count() -> void:
+	var area := current_area()
+	if area == null or not _area_part.visible:
+		return
+	var data := area.area_data()
+	var parts := PackedStringArray()
+	var full := false
+	for list in AreaData.PLACED_LISTS:
+		var now := area.records().filter(func(record: Record) -> bool:
+				return record.list == list and record.index < data.room(list)).size()
+		parts.append("%s %d of %d" % [Area.FOLDERS[list], now, data.room(list)])
+		full = full or now > data.room(list)
+	_counts.text = "\n".join(parts)
+	_counts.modulate = Color.TOMATO if full else Color.WHITE
+
+
+## Opens an area: taken from the disc the first time, with the mod's changes to it
+func open_area(number: int) -> void:
+	var path := "%s/%03d.tscn" % [SCENES, number]
+	if not EditorInterface.get_open_scenes().has(path) and not _make_scene(number, path):
+		return
+	EditorInterface.open_scene_from_path(path)
+	EditorInterface.set_main_screen_editor("3D")
+
+
+## (the plugin, when the scene was saved) writes the mod's changes to the area
+func save_area(area: Area) -> void:
+	if area.area_data().problem != "":
+		say("Area %d's changes were not saved: %s" % [area.number, area.area_data().problem])
+		return
+	var notes := PackedStringArray()
+	var changes := AreaChanges.of_scene(area, notes)
+	var file := ModFiles.area_file(area.number)
+	for note in notes:
+		say(note)
+	if not AreaChanges.write(file, changes):
+		say("%s cannot be written: the area's changes were not saved." % file)
+	elif changes.is_empty():
+		say("Area %d is as on the disc: nothing to save." % area.number)
+	elif not ModFiles.exists() and not ModFiles.set_details({}):
+		say("%s/mod.json cannot be written." % ModFiles.folder())
+	else:
+		say("Saved the changes to %s." % file)
+
+
+# ---- Areas -----------------------------------------------------------------------------------------------------------
+
+func _areas_tab() -> Control:
+	var tab := VBoxContainer.new()
+	tab.name = "Areas"
+	_filter.placeholder_text = "Filter Areas"
+	_filter.clear_button_enabled = true
+	_filter.text_changed.connect(func(_text: String) -> void: _fill_areas())
+	tab.add_child(_filter)
+	_areas.size_flags_vertical = SIZE_EXPAND_FILL
+	_areas.item_activated.connect(func(item: int) -> void: open_area(_areas.get_item_metadata(item)))
+	tab.add_child(_areas)
+	tab.add_child(_button("Open", _open_chosen))
+	tab.add_child(_area_part)
+	_area_part.add_child(HSeparator.new())
+	_walked.text = "Show Collision"
+	_walked.toggled.connect(func(shown: bool) -> void:
+		if current_area() != null:
+			current_area().show_walked = shown)
+	_area_part.add_child(_walked)
+	var add := HBoxContainer.new()
+	_what.size_flags_horizontal = SIZE_EXPAND_FILL
+	_what.clip_text = true
+	add.add_child(_what)
+	add.add_child(_button("Add", func() -> void:
+		if current_area() != null and _what.selected >= 0:
+			add_record(current_area(), _what.get_selected_metadata(), _ahead(current_area()))))
+	_area_part.add_child(add)
+	_area_part.add_child(_counts)
+	var play := _button("Play Here", play_here)
+	play.tooltip_text = "Saves the area and starts Zeptar where the view is, again if it is running"
+	_area_part.add_child(play)
+	return tab
+
+
+## Lists the disc's areas again
+func list_areas() -> void:
+	var problems := PackedStringArray()
+	_all_areas = Game.areas(problems)
+	for problem in problems:
+		say(problem)
+	_fill_areas()
+
+
+func _fill_areas() -> void:
+	_areas.clear()
+	for area: Dictionary in _all_areas:
+		var line := "%02d  %s" % [area.area, String(area.title).capitalize()]
+		if _filter.text == "" or line.containsn(_filter.text):
+			_areas.set_item_metadata(_areas.add_item(line), int(area.area))
+
+
+func _open_chosen() -> void:
+	var chosen := _areas.get_selected_items()
+	if not chosen.is_empty():
+		open_area(_areas.get_item_metadata(chosen[0]))
+
+
+func _make_scene(number: int, path: String) -> bool:
+	var problems := PackedStringArray()
+	if not Game.export_area(number, problems):
+		say(problems[0])
+		return false
+	var root := AreaChanges.scene_of(number, AreaChanges.read(ModFiles.area_file(number)))
+	if root == null:
+		say(AreaData.of(number).problem)
+		return false
+	var scene := PackedScene.new()
+	var error := scene.pack(root)
+	root.free()
+	DirAccess.make_dir_recursive_absolute(SCENES)
+	if error == OK:
+		error = ResourceSaver.save(scene, path)
+	if error != OK:
+		say("%s cannot be written: %s" % [path, error_string(error)])
+	return error == OK
+
+
+# ---- Adding things ---------------------------------------------------------------------------------------------------
+
+# A new thing is a copy of one the area has, so its kinds of creature and object are those there are to add
+func _list_kinds(data: AreaData) -> void:
+	for list: String in ["creatures", "objects"]:
+		var kinds := data.first_with(list, "type")
+		for type: int in kinds:
+			_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), data.name_of(list, data.record(list, kinds[type]))],
+					{"list": list, "of": kinds[type], "values": {}})
+	var items := data.first_with("items", "item").values()
+	if not items.is_empty():
+		for item: int in data.named("items"):
+			_add_choice("Item: %s (%d)" % [data.item_name(item), item], {"list": "items", "of": items[0], "values": {"item": item}})
+
+
+func _add_choice(text: String, choice: Dictionary) -> void:
+	_what.add_item(text)
+	_what.set_item_metadata(-1, choice)
+
+
+## Adds a copy of a thing of the area's at a place in Godot's space, with undo. `choice`: {list, of, values}
+func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
+	var record := Record.new()
+	record.set_up_added(area.area_data(), choice.list, choice.of)
+	record.take(area.area_data(), choice.values)
+	record.position = at
+	var folder := area.folder(choice.list)
+	undo.create_action("Add %s" % record.name.trim_prefix("New "), UndoRedo.MERGE_DISABLE, area)
+	undo.add_do_method(folder, "add_child", record, true)
+	undo.add_do_property(record, "owner", area)
+	undo.add_do_reference(record)
+	undo.add_undo_method(folder, "remove_child", record)
+	undo.commit_action()
+	EditorInterface.get_selection().clear()
+	EditorInterface.get_selection().add_node(record)
+	return record
+
+
+# Where the view's middle meets the area, or some way ahead
+func _ahead(area: Area) -> Vector3:
+	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
+	var direction := -camera.basis.z.normalized()
+	var distance := area.area_data().distance_along(camera.origin, direction)
+	return camera.origin + direction * (distance if distance < REACH else 3.0)
+
+
+# ---- Playing ---------------------------------------------------------------------------------------------------------
+
+## Saves the area and starts the game where the view is, on the floor under it
+func play_here(more: PackedStringArray = []) -> void:
+	var area := current_area()
+	if area == null:
+		say("Open an area to play in.")
+		return
+	if Game.missing() != "":
+		say(Game.missing())
+		return
+	EditorInterface.save_scene()
+	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
+	var down := area.area_data().distance_along(camera.origin, Vector3.DOWN)
+	if down == INF:
+		say("There is no floor under the view: move it over one to play there.")
+		return
+	var eyes := camera.origin + Vector3.DOWN * down + Vector3.UP * Space.EYES
+	if game.play(area.number, Space.position_to_game(eyes), Space.heading_to_game(camera.basis), ModFiles.MODS, more):
+		say("Starting Zeptar in area %d." % area.number)
+	else:
+		say("%s did not start." % Game.path(Game.PROGRAM))
+
+
+func _game_stopped() -> void:
+	if not game.is_running(): # (not the one before, closed for a new start)
+		say("Zeptar was closed.")
+
+
+# ---- The mod ---------------------------------------------------------------------------------------------------------
+
+func _mod_tab() -> Control:
+	var tab := VBoxContainer.new()
+	tab.name = "Mod"
+	var boxes := {}
+	var now := ModFiles.details()
+	for detail in ModFiles.DETAILS:
+		tab.add_child(_label(detail.capitalize()))
+		boxes[detail] = LineEdit.new()
+		boxes[detail].text = str(now[detail])
+		tab.add_child(boxes[detail])
+	tab.add_child(_button("Save Details", func() -> void:
+		var typed := {}
+		for detail: String in boxes:
+			typed[detail] = boxes[detail].text
+		say("Saved." if ModFiles.set_details(typed) else "%s/mod.json cannot be written." % ModFiles.folder())))
+	return tab
+
+
+# ---- Setup -----------------------------------------------------------------------------------------------------------
+
+func _setup_tab() -> Control:
+	var tab := VBoxContainer.new()
+	tab.name = "Setup"
+	_add_path(tab, "Zeptar Program", Game.PROGRAM, [])
+	_add_path(tab, "Shadow Tower Disc Image", Game.DISC, ["*.cue, *.bin, *.iso ; Disc images"])
+	return tab
+
+
+func _add_path(tab: Control, text: String, setting: String, filters: Array) -> void:
+	tab.add_child(_label(text))
+	var row := HBoxContainer.new()
+	var box := LineEdit.new()
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
+	box.text = Game.path(setting)
+	var change := func(to: String) -> void:
+		box.text = to
 		Game.choose_path(setting, to)
-		_said.text = Game.missing())
-	add_child(line)
+		Game.forget_exports()
+		list_areas()
+	box.text_submitted.connect(change)
+	row.add_child(box)
+	row.add_child(_button("Browse...", func() -> void: _choose_file(filters, change)))
+	tab.add_child(row)
+
+
+# ---- Small parts -----------------------------------------------------------------------------------------------------
+
+func _choose_file(filters: Array, chosen: Callable) -> void:
+	var dialog := EditorFileDialog.new()
+	dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
+	dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+	dialog.filters = PackedStringArray(filters)
+	dialog.file_selected.connect(chosen)
+	dialog.visibility_changed.connect(func() -> void:
+		if not dialog.visible:
+			dialog.queue_free.call_deferred())
+	add_child(dialog)
+	dialog.popup_file_dialog()
+
+
+static func _label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
+
+
+static func _button(text: String, pressed: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(pressed)
+	return button

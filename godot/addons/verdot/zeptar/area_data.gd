@@ -1,0 +1,199 @@
+## An area as zeptar --area-export wrote it (area.json and area.glb in the cache folder): its lists as the disc has them,
+## what their fields are, names, and the models. Read only; the edited area is the scene.
+@tool
+extends RefCounted
+
+const Space := preload("space.gd")
+const CACHE := "res://.zeptar" # (Godot leaves a folder with a dot alone)
+const NOTHING := 0xFFFF        # an item's or a kind's number for none
+## Worked out from where the node stands, so not in the Inspector
+const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation"]
+const PLACED_LISTS: Array[String] = ["creatures", "objects", "items"] # what can be moved, added and taken away
+
+static var _read := {} # area number -> AreaData, shared by all that show it
+
+var number := 0
+var title := ""
+var problem := "" # why nothing was read, "" when it was
+
+var _json := {}
+var _models := {} # node name in area.glb -> Mesh
+var _ground := {} # a part -> TriangleMesh of what is walked on, made when first asked for
+
+
+static func folder_of(area: int) -> String:
+	return "%s/%03d" % [CACHE, area]
+
+
+static func is_exported(area: int) -> bool:
+	return FileAccess.file_exists(folder_of(area) + "/area.json") and FileAccess.file_exists(folder_of(area) + "/area.glb")
+
+
+## An area of the disc, once it was taken from it (game.gd). Its `problem` says when it could not be read.
+static func of(area: int) -> RefCounted:
+	if not _read.has(area) or _read[area].problem != "":
+		_read[area] = new(area)
+	return _read[area]
+
+
+static func forget_all() -> void:
+	_read.clear()
+
+
+func _init(area: int) -> void:
+	number = area
+	if not is_exported(area):
+		problem = "Area %d is not taken from your disc yet. Open it from the Verdot dock." % area
+		return
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder_of(area) + "/area.json"))
+	if not read is Dictionary or read.get("format") != 1.0:
+		problem = "Area %d's files in %s are not this plugin's. Open it again from the Verdot dock." % [area, CACHE]
+		return
+	_json = read
+	title = _json.title
+	_read_models()
+
+
+func count(list: String) -> int:
+	return _json.lists[list].records.size()
+
+
+## False for a place in the list nothing is in
+func has(list: String, index: int) -> bool:
+	return index >= 0 and index < count(list) and _json.lists[list].records[index] != null
+
+
+## A record as the disc has it: field name -> number, or an array of them. {} when there is none.
+func record(list: String, index: int) -> Dictionary:
+	return _json.lists[list].records[index] if has(list, index) else {}
+
+
+## Field name -> {type, count}
+func fields(list: String) -> Dictionary:
+	return _json.lists[list].fields
+
+
+## How many of the list the area can hold
+func room(list: String) -> int:
+	return int(_json.lists[list].room)
+
+
+## How many of those places the disc's own take (some lists have places beyond, for things of the game's alone)
+func used(list: String) -> int:
+	return range(room(list)).filter(func(index: int) -> bool: return has(list, index)).size()
+
+
+## The numbers of a list's things by a field's value: value -> the first with it
+func first_with(list: String, field: String) -> Dictionary:
+	var out := {}
+	for index in count(list):
+		if has(list, index):
+			out.get_or_add(int(record(list, index)[field]), index)
+	return out
+
+
+## What a thing is, for its node and label: "SKELETON", "Object 38"
+func name_of(list: String, values: Dictionary) -> String:
+	match list:
+		"creatures":
+			return creature_type_name(int(values.type))
+		"creature_types":
+			return creature_name(int(values.kind))
+		"objects":
+			return "Object %d" % values.type
+		"items":
+			return item_name(int(values.item))
+	return "Block"
+
+
+func creature_type_name(type: int) -> String:
+	return creature_name(int(record("creature_types", type).get("kind", NOTHING)))
+
+
+func creature_name(kind: int) -> String:
+	return _json.names.creatures.get(str(kind), "Creature")
+
+
+func item_name(item: int) -> String:
+	return "None" if item == NOTHING else _json.names.items.get(str(item), "Item %d" % item)
+
+
+## Numbers of the creatures' or items' names, for a choice
+func named(what: String) -> Array:
+	return _json.names[what].keys().map(func(key: String) -> int: return int(key))
+
+
+## The node in area.glb a thing is drawn with; no such node when it has no model
+func model_name(list: String, values: Dictionary) -> String:
+	match list:
+		"blocks":
+			return "part_%d" % values.part
+		"creatures":
+			return "creature_%d" % values.type
+		"objects":
+			return "object_%d" % values.type
+		"items":
+			return "item_%d" % record("item_types", int(values.item)).get("model", -1)
+	return ""
+
+
+## null when there is no such model
+func model(node_name: String) -> Mesh:
+	return _models.get(node_name)
+
+
+## How far along a ray (Godot's space) what is walked on is first met; INF when it is not
+func distance_along(from: Vector3, direction: Vector3) -> float:
+	var nearest := INF
+	for index in count("blocks"):
+		var block := record("blocks", index)
+		var ground := _ground_of(int(block.part)) if not block.is_empty() else null
+		if ground == null:
+			continue
+		var place := Transform3D(Basis.from_euler(Space.block_turn_to_godot(int(block.turn))),
+				Space.position_to_godot(block.position)).affine_inverse()
+		var hit := ground.intersect_ray(place * from, place.basis * direction)
+		if not hit.is_empty():
+			nearest = minf(nearest, (place * from).distance_to(hit.position))
+	return nearest
+
+
+func _ground_of(part: int) -> TriangleMesh:
+	if not _ground.has(part):
+		var mesh := model("walked_%d" % part)
+		_ground[part] = mesh.generate_triangle_mesh() if mesh != null else null
+	return _ground[part]
+
+
+func _read_models() -> void:
+	var state := GLTFState.new()
+	state.handle_binary_image = GLTFState.HANDLE_BINARY_EMBED_AS_UNCOMPRESSED # (never written into the project)
+	var document := GLTFDocument.new()
+	var error := document.append_from_file(folder_of(number) + "/area.glb", state)
+	if error != OK:
+		problem = "Area %d's models cannot be read: %s" % [number, error_string(error)]
+		return
+	var scene := document.generate_scene(state)
+	for node in scene.find_children("*", "", true, false):
+		if node is ImporterMeshInstance3D:
+			_models[str(node.name)] = node.mesh.get_mesh()
+		elif node is MeshInstance3D:
+			_models[str(node.name)] = node.mesh
+	for mesh: Mesh in _models.values():
+		for surface in mesh.get_surface_count():
+			_finish_material(mesh.surface_get_material(surface))
+	scene.free()
+
+
+# What glTF cannot say is in the material's name (zeptar's docs/AREA_FILES.md)
+func _finish_material(material: BaseMaterial3D) -> void:
+	const WALKED := {"floor": Color(0.2, 0.8, 0.3, 0.35), "wall": Color(0.9, 0.5, 0.1, 0.35),
+			"ceiling": Color(0.6, 0.6, 0.6, 0.2), "water": Color(0.1, 0.4, 1.0, 0.4), "hazard": Color(1.0, 0.1, 0.1, 0.5)}
+	var look := material.resource_name
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if look.begins_with("added"):
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	elif look.begins_with("mixed"):
+		material.albedo_color.a = 0.5
+	elif look.begins_with("walked_"):
+		material.albedo_color = WALKED.get(look.trim_prefix("walked_").get_slice("_", 0), Color(1, 1, 1, 0.3))

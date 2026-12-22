@@ -1,0 +1,157 @@
+## The mod's side of an area: <mod>/maps/NNN.json, only what differs from the disc's (its format: Zeptar's docs/MODS.md).
+## Made from a scene, and a scene made from it.
+@tool
+extends RefCounted
+
+const Area := preload("area.gd")
+const AreaData := preload("area_data.gd")
+const Record := preload("record.gd")
+const Space := preload("space.gd")
+const NEAR := 0.0006 # metres: more than a scene's file loses, less than a unit of the game's
+
+
+## The scene of an area with a mod's changes ({}: as on the disc). Null when the area's files cannot be read.
+static func scene_of(area: int, changes: Dictionary) -> Area:
+	var root := Area.new()
+	root.number = area
+	var data := root.area_data()
+	if data.problem != "":
+		root.free()
+		return null
+	root.name = "Area %03d" % area
+	for list: String in Area.FOLDERS:
+		var folder := Node3D.new()
+		folder.name = Area.FOLDERS[list]
+		folder.set_meta("_edit_lock_", true)
+		root.add_child(folder)
+		folder.owner = root
+		_add_records(data, changes, list, folder)
+	return root
+
+
+## What to save of a scene; {} when it is the disc's area unchanged. Adds to `notes` what could not be kept.
+static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
+	var data := root.area_data()
+	var changed := {}
+	var added := {}
+	var seen := {}
+	for record in root.records():
+		var difference := difference_of(root, record)
+		if record.index == Record.ADDED:
+			difference["copy_of"] = record.copy_of
+			added.get_or_add(record.list, []).append(difference)
+			continue
+		seen[[record.list, record.index]] = true
+		if not difference.is_empty():
+			changed.get_or_add(record.list, {})[str(record.index)] = difference
+	var out := {"format": 1, "area": root.number}
+	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added]]:
+		if not part[1].is_empty():
+			out[part[0]] = part[1]
+	for list: String in added:
+		var most: int = data.room(list) - data.used(list) + out.get("removed", {}).get(list, []).filter(
+				func(index: int) -> bool: return index < data.room(list)).size()
+		if added[list].size() > most:
+			notes.append("%s: the game has room for %d new ones here; the last %d will be left out." % [
+					Area.FOLDERS[list], most, added[list].size() - most])
+	return out if out.size() > 2 else {}
+
+
+static func read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var changes: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return changes if changes is Dictionary else {}
+
+
+## An unchanged area has no file. False when it cannot be written.
+static func write(path: String, changes: Dictionary) -> bool:
+	if changes.is_empty():
+		return not FileAccess.file_exists(path) or DirAccess.remove_absolute(path) == OK
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	return file != null and file.store_string(JSON.stringify(_whole(changes), "  ") + "\n")
+
+
+## The fields of a record that are not the disc's (an added one's: not its original's)
+static func difference_of(root: Node3D, record: Record) -> Dictionary:
+	var out := record.values.duplicate(true)
+	if not record.can_move():
+		return out
+	var disc := record.disc_values()
+	var place := place_in(root, record)
+	if (place.origin - Space.position_to_godot(disc.position)).abs()[
+			(place.origin - Space.position_to_godot(disc.position)).abs().max_axis_index()] > NEAR:
+		out["position"] = Space.position_to_game(place.origin)
+	if disc.has("facing") and Space.facing_to_game(place.basis) != posmod(int(disc.facing), Space.TURN):
+		out["facing"] = Space.facing_to_game(place.basis)
+	if disc.has("rotation") and not _same_turn(place.basis.orthonormalized(), Space.rotation_to_godot(disc.rotation)):
+		out["rotation"] = Space.rotation_to_game(place.basis)
+	return out
+
+
+## Where it is in the area, through whatever it was put under
+static func place_in(root: Node3D, node: Node3D) -> Transform3D:
+	var place := node.transform
+	var parent := node.get_parent()
+	while parent != null and parent != root:
+		if parent is Node3D:
+			place = parent.transform * place
+		parent = parent.get_parent()
+	return place
+
+
+static func _same_turn(a: Basis, b: Basis) -> bool:
+	const HALF_A_UNIT := TAU / Space.TURN / 2
+	return a.get_rotation_quaternion().angle_to(b.get_rotation_quaternion()) < HALF_A_UNIT
+
+
+static func _add_records(data: AreaData, changes: Dictionary, list: String, folder: Node3D) -> void:
+	var removed: Array = changes.get("removed", {}).get(list, [])
+	var changed: Dictionary = changes.get("changed", {}).get(list, {})
+	for index in data.count(list):
+		if not data.has(list, index) or removed.has(float(index)):
+			continue
+		var record := Record.new()
+		record.set_up(data, list, index)
+		record.take(data, changed.get(str(index), {}))
+		_put(record, folder)
+	for addition: Dictionary in changes.get("added", {}).get(list, []):
+		if data.has(list, int(addition.get("copy_of", -1))):
+			var record := Record.new()
+			record.set_up_added(data, list, int(addition.copy_of))
+			record.take(data, addition)
+			_put(record, folder)
+
+
+static func _put(record: Record, folder: Node3D) -> void:
+	if not record.can_move():
+		record.set_meta("_edit_lock_", true)
+	folder.add_child(record, true)
+	record.owner = folder.owner
+
+
+static func _removed(data: AreaData, seen: Dictionary, notes: PackedStringArray) -> Dictionary:
+	var out := {}
+	for list: String in Area.FOLDERS:
+		var gone := range(data.count(list)).filter(func(index: int) -> bool:
+				return data.has(list, index) and not seen.has([list, index]))
+		if gone.is_empty():
+			continue
+		if AreaData.PLACED_LISTS.has(list):
+			out[list] = gone
+		else:
+			notes.append("%s cannot be taken out of an area: they stay as they are on the disc." % Area.FOLDERS[list])
+	return out
+
+
+# JSON.stringify writes 5.0 for what the game's files have as 5; every number of theirs is whole
+static func _whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key: Variant in value:
+			out[key] = _whole(value[key])
+		return out
+	if value is Array:
+		return value.map(_whole)
+	return int(value) if value is float else value

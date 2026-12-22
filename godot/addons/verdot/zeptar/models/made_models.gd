@@ -12,7 +12,7 @@ const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
 const HELD := "held"
-const VERSION := 3 # of what is made from the files: a new one makes them all again
+const VERSION := 4 # of what is made from the files: a new one makes them all again
 
 
 ## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file", a new area's "map_file"); what is wrong or not as in the file goes in `notes`.

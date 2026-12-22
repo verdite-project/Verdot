@@ -163,7 +163,7 @@ func _mesh_bytes(sheet: TextureSheet) -> PackedByteArray:
 	var count := 0
 	for triangle in _mesh.triangles:
 		var material := _mesh.materials[triangle.material]
-		var code := SEE_THROUGH if material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 0
+		var code := SEE_THROUGH if TextureSheet.is_mixed(material) else 0
 		# (the game's faces go around as Godot's do)
 		var orders := [[0, 1, 2], [2, 1, 0]] if material.cull_mode == BaseMaterial3D.CULL_DISABLED else [[0, 1, 2]]
 		for side in orders.size():

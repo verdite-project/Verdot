@@ -55,9 +55,14 @@ static func picture_of(material: BaseMaterial3D) -> Image:
 		for y in image.get_height():
 			for x in image.get_width():
 				image.set_pixel(x, y, image.get_pixel(x, y) * material.albedo_color)
-	if material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+	if is_mixed(material):
 		_without_haze(image)
 	return image
+
+
+## Whether what is behind it shows through (glTF's "BLEND", which Godot reads as the second)
+static func is_mixed(material: BaseMaterial3D) -> bool:
+	return material.transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]
 
 
 # A face that lets things show through does so everywhere alike; only what is hardly there at all is a hole

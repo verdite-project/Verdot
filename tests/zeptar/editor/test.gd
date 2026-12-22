@@ -9,6 +9,7 @@ const Dock := preload("res://addons/verdot/zeptar/dock.gd")
 const Figure := preload("make_figure.gd")
 const MadeMap := preload("make_map.gd")
 const Game := preload("res://addons/verdot/zeptar/game.gd")
+const MapFile := preload("res://addons/verdot/zeptar/map_making/map_file.gd")
 const ModelFile := preload("res://addons/verdot/zeptar/models/model_file.gd")
 const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
 const Record := preload("res://addons/verdot/zeptar/record.gd")
@@ -293,6 +294,11 @@ func _play(dock: Dock) -> void:
 # An area the game does not have, with a map of the test's own, things in it, and the game played there
 func _own_area(dock: Dock) -> void:
 	_check("a map is made", MadeMap.write(MAP) == OK)
+	const SEE_THROUGH := 2
+	var words := range(0, MapFile.of(MAP).drawn.size() - 1, 2)
+	_check("  whose water shows what is under it", words.any(func(at: int) -> bool: # (the third palette's faces)
+			return MapFile.of(MAP).drawn.decode_u16(at) == (480 + 2) << 6 and MapFile.of(MAP).drawn[at + 9] == SEE_THROUGH))
+	_check("  and is not a hole", _palette(MapFile.of(MAP).pictures, 482)[1] != 0)
 	var number := dock.new_area(MAP)
 	await _frames(5)
 	var area := dock.current_area()
@@ -339,6 +345,18 @@ func _own_area(dock: Dock) -> void:
 	_check("  and the game is played there", all.contains("Teleported: area 7 at") and all.contains("area 7 is new") and not all.contains("left out"))
 	print(all)
 	dock.game.stop()
+
+
+# The colours the images of an area put in a row of the video memory
+func _palette(images: PackedByteArray, row: int) -> Array:
+	const HEADER := 16
+	var at := 0
+	while images.decode_u16(at) != 0xFFFF:
+		var bytes := images.decode_u16(at + 4) * images.decode_u16(at + 6) * 2
+		if images.decode_u16(at + 2) == row:
+			return range(at + HEADER, at + HEADER + bytes, 2).map(func(colour: int) -> int: return images.decode_u16(colour))
+		at += HEADER + bytes
+	return [0, 0]
 
 
 func _has_setting(area: Area, named: String) -> bool:

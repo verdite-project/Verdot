@@ -8,7 +8,7 @@ extends RefCounted
 const MapFaces := preload("map_faces.gd")
 const MapPictures := preload("map_pictures.gd")
 const MapSight := preload("map_sight.gd")
-const VERSION := 1 # of what is made here: a new one makes every map again
+const TextureSheet := preload("../models/texture_sheet.gd")
 const CELL := MapFaces.CELL
 const ORIGIN := Vector3(1, -1, -1) * MapFaces.MIDDLE / MapFaces.UNITS
 const NONE := 0xFF
@@ -163,7 +163,7 @@ func _drawn_faces(face: MapFaces.Face, corner_set: Array, corners: Array, kinds:
 	var uvs := order.map(func(i: int) -> int:
 			var pixel := _pictures.pixel_of(face.material, face.uvs[i])
 			return pixel.x | pixel.y << 8)
-	var mixed := _map.materials[face.material].transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mixed := TextureSheet.is_mixed(_map.materials[face.material])
 	for word: int in [uvs[0], _pictures.palette_word(face.material), uvs[1], _pictures.page_word(face.material), uvs[2], (SEE_THROUGH if mixed else 0) << 8]:
 		out.put_u16(word)
 	if order.size() == 4:

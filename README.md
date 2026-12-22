@@ -13,6 +13,8 @@ You need the game's port and your own disc image. Nothing from the disc is in th
 Open `godot/` in Godot. A new project asks which game it is for. That cannot be changed later: make another project for
 another game.
 
+- [New areas for Shadow Tower](docs/zeptar/new-areas.md)
+
 ## What is where
 
 - `godot/addons/verdot/`: the plugin. `games.gd` lists the games, `game_editor.gd` is what each game's part gives the

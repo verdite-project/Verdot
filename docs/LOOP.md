@@ -25,6 +25,29 @@ Each step ships with an example mod, tests, and a check that old saves and exist
 Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
 creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.
 
+### Step 1 and 2, items: what the survey found, and the design
+
+- What an item is hangs on its number. Under 266 (`ITEM_CUNES`): worn or wielded, collected once a game (`collected_bits`),
+  listed by the equip and shop pages. 268 on: used from the use page (`use_item.c:210`). 266: money. 310 to 313: special.
+  So numbers from 314 need a question, not a range: `item_is_gear(id)` in the decomp in place of each `< ITEM_CUNES`, which
+  for retail is that same comparison. A mod's item is what the item it is a copy of is.
+- Places: `core/main.c` 180-225, `item_counts.c`, `ground_item.c` 40-82 and 140, `equip.c:402`, `equip_info.c` 169-183,
+  `shop.c` 107 and 133, `arrange_icons.c` 82-113, `arrange_list.c` 107-138 and 297-311, `use_item.c:210`,
+  `creature_damage.c:92`, `save_data.c` 164-192 and 359-387, area shops 452, 462, 472, `game/st_automap.c`, `game/st_stats.c`.
+- `ITEM_TYPES` stays 314 for the save's layout and the retail build. The port's tables are longer by a number of their own;
+  `ItemCount counts[]`, `types[]`, `placed_bits`, `collected_bits` grow. `offsetof(ItemTable, entries)` is checked in every
+  build (KF_LAYOUT): make it KF_RETAIL_LAYOUT. Assembler or VS.EXE that uses these offsets must not see the longer ones.
+- **`model` and `icon` of ItemType are bytes**, and `model_slots` has 128: thousands of items also need more models and
+  icons. A mod's item keeps its model and icon in a table of the port's, asked for where the byte is read.
+- The save's own part keeps the disc's 314. A mod's items (count, in the bag, durability, collected, worn, lying about) go in
+  the mods' part of the save by name; without the mod they are kept there and not shown.
+- To write first: `port/include/port/content.h` (names to numbers, after Holyland's), then its test, then the game's side.
+
+### Creatures: what the survey found
+
+- `types[16]`, `entries[64]`, eight or more loops to 64. **At most 12 are collected as visible** (`world/vis.c:236`): more in
+  play needs that raised too, and its cost measured.
+
 ## Decided by the owner (2026-12-22)
 
 - Verdot is its own repository, here. It is moved out of Holyland, not rewritten: source is Holyland's branch

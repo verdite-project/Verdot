@@ -92,6 +92,17 @@ static func write_corners(path: String) -> Error:
 	return _written(root, path)
 
 
+## A floor and a wall that faces forward (+z), in a node mirrored left to right
+static func write_mirrored(path: String) -> Error:
+	var root := Node3D.new()
+	_surfaces = {}
+	_flat(_picture("floor stone", FLOOR), Vector3(-1, 0, -1), 2.0)
+	_wall(_picture("brick", WALL), Vector3(-1, 0, -1), Vector3(2, 0, 0))
+	_add(root, "Mirrored")
+	(root.get_child(0) as Node3D).scale.x = -1
+	return _written(root, path)
+
+
 static func _written(root: Node3D, path: String) -> Error:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()

@@ -374,9 +374,28 @@ func _turned_cells() -> void:
 	_check("  and all is where the file has it", right)
 
 
+# What is seen in a mirrored node has its front, and its normals, on the side the file has them
+func _mirrored_node() -> void:
+	const FILE := "res://mirrored.glb"
+	_check("a map in a mirrored node", MadeMap.write_mirrored(FILE) == OK)
+	var faces := MapFaces.new(ProjectSettings.globalize_path(FILE))
+	var fronts := []
+	for cell: MapFaces.Cell in faces.cells.values():
+		for face in cell.drawn:
+			var front := MapFaces.normal_of(face)
+			if not fronts.any(func(other: Vector3) -> bool: return other.is_equal_approx(front)):
+				fronts.append(front)
+			_check("  a normal is on its face's front", front.dot(face.normals[0]) > 0.99)
+	# (the game's y and z are the other way around)
+	_check("  the floor looks up and the wall forward", fronts.size() == 2
+			and fronts.any(func(front: Vector3) -> bool: return front.is_equal_approx(Vector3.UP * -1))
+			and fronts.any(func(front: Vector3) -> bool: return front.is_equal_approx(Vector3(0, 0, -1))))
+
+
 # An area the game does not have, with a map of the test's own, things in it, and the game played there
 func _own_area(dock: Dock) -> void:
 	_turned_cells()
+	_mirrored_node()
 	_check("a map is made", MadeMap.write(MAP) == OK)
 	const SEE_THROUGH := 2
 	var words := range(0, MapFile.of(MAP).drawn.size() - 1, 2)

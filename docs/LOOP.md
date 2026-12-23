@@ -131,7 +131,10 @@ Since then: settings and keys made in the dock's Mod tab; pages with choices (`g
 Also: the `Holyland*` and `Zeptar*` classes compared, which gave Zeptar's creatures orders (`walk_to`, `attack`, ...) and
 `noticed`; `events_off` in the exact states' fingerprint; normals turn with their node, and mirrored nodes keep their front.
 
-Left over: Holyland's Windows build with this repository, and Zeptar's again.
+Windows, built here and run in Wine: Holyland's 87 tests and a mod with a script in the game; Zeptar's small tests of mods and
+areas, and all of `tools/scripts_test/run.py`. Not tried: the packages, and real Windows.
+
+Left over: nothing.
 
 ## Learnt
 

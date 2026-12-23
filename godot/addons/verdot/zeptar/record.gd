@@ -18,6 +18,7 @@ const COPIED: Array[String] = ["item_types", "magic"] # a copy of one of the gam
 const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name",
 		"magic_descriptions": "magic_description", "new_creature": "creature_name"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
+const BookPage := preload("book_page.gd")
 const LeadsTo := preload("leads_to.gd")
 const ModFiles := preload("mod_files.gd")
 const NewKinds := preload("new_kinds.gd")
@@ -42,6 +43,8 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number, or name for the mod's; [ADDED]: the disc's
 @export_storage var tint := "" ## (magic of the mod's own) the one colour its pictures are shades of, "#40c0ff"; "" as the magic it starts from
+@export_storage var has_page := false ## (a kind of creature the mod adds) a page of its own in the creature book
+@export_storage var page := {} ## what it says: "book" as in the mod's file
 @export_storage var leads_to := {} ## (an object that is a warp) "leads_to" as in the mod's file; {}: where its params say
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
@@ -95,6 +98,8 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	if changes.has("spells"):
 		spells = changes.spells.map(_number_or_name)
 	tint = changes.get("tint", tint)
+	has_page = has_page or changes.has("book")
+	page = changes.get("book", page)
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -358,6 +363,8 @@ func _get_property_list() -> Array[Dictionary]:
 		out.append({"name": "starts_from", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_ENUM,
 				"hint_string": "%s%s" % ["Itself:%d," % ADDED if key == "" else "", ",".join(_kinds_to_start_from(data).map(func(number: int) -> String:
 						return _choice(data.name_of(list, {}, number), number)))]})
+	if _can_have_page():
+		out.append_array(BookPage.properties(has_page))
 	if _is_warp():
 		out.append_array(LeadsTo.properties(leads_to))
 	for field: String in data.fields(list):
@@ -401,6 +408,10 @@ func _disc_text(text: String) -> String:
 
 func _can_have_script() -> bool:
 	return BEHAVIOURS.has(list) and (list != "magic" or index < PLAYERS_MAGIC)
+
+
+func _can_have_page() -> bool:
+	return list == NewKinds.CREATURES and key != ""
 
 
 func _is_warp() -> bool:
@@ -487,6 +498,8 @@ func _get(property: StringName) -> Variant:
 		return tint != ""
 	if property == &"colour" and list == NewKinds.MAGIC:
 		return Color.from_string(tint, Color.WHITE)
+	if BookPage.is_one(property) and _can_have_page():
+		return has_page if property == BookPage.HAS else BookPage.shown(page, property)
 	if property in LeadsTo.ALL and _is_warp():
 		return LeadsTo.shown(leads_to, property)
 	var text: Variant = TEXTS.find_key(String(property))
@@ -527,6 +540,13 @@ func _set(property: StringName, value: Variant) -> bool:
 		return true
 	if property == &"colour" and list == NewKinds.MAGIC:
 		tint = "#" + (value as Color).to_html(false)
+		return true
+	if BookPage.is_one(property) and _can_have_page():
+		if property == BookPage.HAS:
+			has_page = value
+			notify_property_list_changed()
+		else:
+			page = BookPage.changed(page, property, value)
 		return true
 	if property in LeadsTo.ALL and _data() != null and _is_warp():
 		leads_to = LeadsTo.changed(leads_to, property, value)

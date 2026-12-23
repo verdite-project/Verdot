@@ -111,6 +111,8 @@ static func _files_and_spells(record: Record) -> Dictionary:
 		out["spells"] = record.spells
 	if record.tint != "":
 		out["tint"] = record.tint
+	if record.has_page:
+		out["book"] = record.page
 	return out
 
 

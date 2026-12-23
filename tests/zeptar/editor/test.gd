@@ -403,12 +403,29 @@ func _borrowed(dock: Dock) -> void:
 	kind.set("max_hp", 90)
 	kind.set("creature_name", "Stone Guard")
 	kind.set("drawn_with", FIGURE)
+	_check("  it can have a page in the creature book", kind.get("in_creature_book") == false and not _has_setting(kind, "book_text"))
+	kind.set("in_creature_book", true)
+	kind.set("book_text", "IT DOES NOT SLEEP.")
+	kind.set("book_type", "undead")
+	kind.set("book_soul_points", 7)
+	kind.set("book_hp", 5)
+	kind.set("book_hp", -1)
+	kind.set("book_abilities", 0b11111)
+	_check("  as the Inspector shows it", _has_setting(kind, "book_text") and kind.get("book_soul_points") == 7 and kind.get("book_hp") == -1
+			and kind.get("book_abilities") == 0b111 and kind.get("book_type") == "undead")
 	EditorInterface.save_scene()
 	await _frames(2)
 	_check("  and changed there", AreaChanges.read(ModFiles.area_file(Dock.AreaData.SHARED)).new.creature_types
-			== {"guardian": {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0, "name": "Stone Guard", "model_file": FIGURE}})
+			== {"guardian": {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0, "name": "Stone Guard", "model_file": FIGURE,
+			"book": {"text": "IT DOES NOT SLEEP.", "type": "undead", "soul_points": 7.0, "abilities": ["laugh", "scream", "hurl rock"]}}})
 	_check("  with its model", ["model.bin", "model.tim"].all(func(one: String) -> bool:
 			return FileAccess.file_exists(ModFiles.folder() + "/creatures/guardian/" + one)))
+	EditorInterface.close_scene()
+	await _frames(3)
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	var read_again := dock.current_area().records().filter(func(record: Record) -> bool: return record.key == "guardian")[0] as Record
+	_check("  the page is read again", read_again.get("in_creature_book") and read_again.get("book_text") == "IT DOES NOT SLEEP.")
 	dock.open_area(17)
 	await _frames(5)
 	var again := dock.current_area().records().filter(func(record: Record) -> bool: return record.all_values().get("type") is String)[0] as Record

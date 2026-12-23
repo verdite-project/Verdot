@@ -1,5 +1,5 @@
 ## The mod's story as the Inspector shows it; its story.json is what the game reads. Each game's class has the lists `events`, `steps`,
-## `shops` and `people`, of its own classes.
+## `shops`, `quests` and `people`, of its own classes.
 @tool
 extends Resource
 
@@ -15,12 +15,13 @@ func _kit() -> Kit:
 
 func take(given: Dictionary) -> void:
 	_others = given.duplicate(true)
-	for known: String in ["events", "steps", "shops", "people"]:
+	for known: String in ["events", "steps", "shops", "quests", "people"]:
 		_others.erase(known)
 	get("events").assign(_kit().parts(given.get("events", []), "Event"))
 	get("people").assign(_kit().parts(given.get("people", []), "Person"))
 	get("steps").assign(_kit().parts(_listed(given.get("steps", {}), func(value: Variant) -> Dictionary: return {"steps": value}), "Steps"))
-	get("shops").assign(_kit().parts(_listed(given.get("shops", {}), func(value: Variant) -> Dictionary: return value), "Shop"))
+	get("shops").assign(_kit().parts(_listed(given.get("shops", {}), _as_it_is), "Shop"))
+	get("quests").assign(_kit().parts(_listed(given.get("quests", {}), _as_it_is), "Quest"))
 
 
 func to_json() -> Dictionary:
@@ -29,13 +30,18 @@ func to_json() -> Dictionary:
 		out.events = _kit().written(get("events"))
 	for one: Dictionary in _kit().written(get("steps")):
 		out.get_or_add("steps", {})[one.name] = one.get("steps", [])
-	for one: Dictionary in _kit().written(get("shops")):
-		var name: String = one.name
-		one.erase("name")
-		out.get_or_add("shops", {})[name] = one
+	for list: String in ["shops", "quests"]:
+		for one: Dictionary in _kit().written(get(list)):
+			var name: String = one.name
+			one.erase("name")
+			out.get_or_add(list, {})[name] = one
 	if not get("people").is_empty():
 		out.people = _kit().written(get("people"))
 	return out
+
+
+static func _as_it_is(value: Variant) -> Dictionary:
+	return value
 
 
 # {"smithy": {...}} -> [{"name": "smithy", ...}]

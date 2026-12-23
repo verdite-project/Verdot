@@ -9,6 +9,7 @@ var events: Array[Dictionary] = []
 var lists := {} ## name -> steps, for "run"
 var shops := {} ## name -> shop
 var people: Array = []
+var quests := {} ## name -> quest
 var problems := PackedStringArray()
 
 var _words: GDScript # the game's
@@ -32,7 +33,7 @@ func _read(text: String) -> void:
 		return
 	var all: Dictionary = json.data
 	for key: String in all:
-		if key not in ["format", "events", "steps", "shops", "people"]:
+		if key not in ["format", "events", "steps", "shops", "people", "quests"]:
 			problems.append("\"%s\" is not known" % key)
 	for given: Variant in _array(all.get("events", []), "events"):
 		var event := _event(given, "events[%d]" % events.size())
@@ -43,6 +44,10 @@ func _read(text: String) -> void:
 		shops[name] = _fields(all.shops[name], _words.SHOP, "shops.%s" % name)
 		if shops[name].is_empty():
 			shops.erase(name)
+	for name: String in _dictionary(all.get("quests", {}), "quests"):
+		var quest := _fields(all.quests[name], Kinds.QUEST, "quests.%s" % name)
+		if not quest.is_empty():
+			quests[name] = quest
 	people = _records(all.get("people", []), _words.PERSON, "people")
 	for i in events.size():
 		_check_names(events[i].get("do", []), "events[%d]" % i)
@@ -126,6 +131,8 @@ func _value(given: Variant, what: String, where: String) -> Variant:
 			return _conditions(given, where)
 		Kinds.CHOICES_LIST:
 			return _records(given, Kinds.CHOICE, where)
+		Kinds.STAGES_LIST:
+			return _records(given, Kinds.STAGE, where)
 		Kinds.GOODS_LIST:
 			return _records(given, Kinds.GOODS, where)
 	var good: Variant = _simple(given, what)
@@ -176,7 +183,7 @@ func _records(given: Variant, table: Dictionary, where: String) -> Array:
 	return out
 
 
-# "run" and "shop" name what the file has
+# "run", "shop" and "quest" name what the file has
 func _check_names(steps: Array, where: String) -> void:
 	for step: Dictionary in steps:
 		match step.do:
@@ -184,12 +191,22 @@ func _check_names(steps: Array, where: String) -> void:
 				problems.append("%s: there are no \"steps\" called \"%s\"" % [where, step.steps])
 			"shop" when not shops.has(step.shop):
 				problems.append("%s: there is no shop called \"%s\"" % [where, step.shop])
+			"quest" when stage_of(step.quest, step.stage).is_empty():
+				problems.append("%s: there is no quest \"%s\" with a stage \"%s\"" % [where, step.quest, step.stage])
 			"if":
 				_check_names(step.then, where)
 				_check_names(step["else"], where)
 			"ask":
 				for choice: Dictionary in step.choices:
 					_check_names(choice.do, where)
+
+
+## A quest's stage by its name, {} when there is none
+func stage_of(quest: String, stage: String) -> Dictionary:
+	for one: Dictionary in quests.get(quest, {}).get("stages", []):
+		if one.stage == stage:
+			return one
+	return {}
 
 
 func _array(given: Variant, where: String) -> Array:

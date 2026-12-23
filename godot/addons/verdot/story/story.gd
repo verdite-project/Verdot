@@ -333,6 +333,49 @@ func _do_run(step: Dictionary, _about: About) -> Array:
 	return _file.lists.get(step.steps, [])
 
 
+# ---- Quests: save.story.quests has the stages each has come to, the last last ----
+
+func _do_quest(step: Dictionary, _about: About) -> void:
+	var stage: Dictionary = _file.stage_of(step.quest, step.stage)
+	var stages: Array = _story().quests.get_or_add(step.quest, [])
+	if stage.is_empty() or step.stage in stages:
+		return
+	stages.append(step.stage)
+	game.notice("%s: %s" % ["Done" if stage.ends else "Journal", _filled(_file.quests[step.quest].title)])
+
+
+# The quests as pages: those under way, then those done, and each what it has come to
+func _do_journal(_step: Dictionary, _about: About) -> void:
+	while true:
+		var begun: Array = _story().quests.keys().filter(func(name: String) -> bool: return _file.quests.has(name))
+		var under_way := begun.filter(func(name: String) -> bool: return not _is_over(name))
+		var listed := under_way + begun.filter(_is_over)
+		var lines := PackedStringArray()
+		for name: String in listed:
+			lines.append(_filled(_file.quests[name].title) + (" (done)" if _is_over(name) else ""))
+		if lines.is_empty():
+			await _talk("Journal", "Nothing is written here yet.")
+			return
+		lines.append("Close")
+		var taken: int = await _talk("Journal", "%d to do." % under_way.size() if not under_way.is_empty() else "All of it is done.", lines)
+		if taken < 0 or taken >= listed.size():
+			return
+		var said := PackedStringArray()
+		for stage: String in _story().quests[listed[taken]]:
+			said.append(_filled(_file.stage_of(listed[taken], stage).get("text", "")))
+		await _talk(_filled(_file.quests[listed[taken]].title), _paragraph().join(said))
+
+
+func _is_over(quest: String) -> bool:
+	return _story().quests.get(quest, []).any(func(stage: String) -> bool: return _file.stage_of(quest, stage).get("ends", false))
+
+
+# "stage" left out: it is begun and not over
+func _is_quest(one: Dictionary) -> bool:
+	var stages: Array = _story().quests.get(one.quest, [])
+	return one.stage in stages if one.stage != "" else not stages.is_empty() and not _is_over(one.quest)
+
+
 # ---- Shops ----
 
 func _do_shop(step: Dictionary, about: About) -> void:
@@ -434,7 +477,7 @@ func _is_chance(one: Dictionary) -> bool:
 
 func _story() -> Dictionary:
 	var story: Dictionary = save.get_or_add("story", {})
-	for part: String in ["marks", "once", "sold"]:
+	for part: String in ["marks", "once", "sold", "quests"]:
 		if not story.has(part):
 			story[part] = {}
 	return story

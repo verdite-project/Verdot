@@ -29,6 +29,7 @@ func _initialize() -> void:
 	await _steps()
 	await _events()
 	await _shops()
+	await _quests()
 	_people()
 	print("%d checks, %d failed" % [_checked, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -180,23 +181,23 @@ func _steps() -> void:
 		_check("step %d: %s, not %s" % [i, wanted.get(i) if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
 
-	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "setting", "attribute", "hp_below", "chance"]
-	var yes := [{"name": "m"}, {"item": "blade"}, {"item": 400}, {"flag": 3}, {"area": "hall"}, {"creature": 48}, {"setting": "s", "value": 2},
+	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "quest", "setting", "attribute", "hp_below", "chance"]
+	var yes := [{"name": "m"}, {"item": "blade"}, {"item": 400}, {"flag": 3}, {"area": "hall"}, {"creature": 48}, {"quest": "q"}, {"setting": "s", "value": 2},
 			{"attribute": "soul", "at_least": 12}, {"percent": 31}, {"percent": 100}]
-	var no := [{"name": "m", "at_least": 2}, {"item": "blade", "count": 2}, {"item": 401}, {"flag": 4}, {"area": 18}, {"creature": 47}, {"setting": "s"},
+	var no := [{"name": "m", "at_least": 2}, {"item": "blade", "count": 2}, {"item": 401}, {"flag": 4}, {"area": 18}, {"creature": 47}, {"quest": "p"}, {"setting": "s"},
 			{"attribute": "soul", "at_least": 13}, {"percent": 30}, {"percent": 0}]
 	_check("every condition is tried", held == Words.CONDITIONS.keys())
-	var tests := [{"do": "mark", "name": "m"}]
+	var tests := [{"do": "mark", "name": "m"}, {"do": "quest", "quest": "q", "stage": "a"}]
 	for i in held.size():
 		for given: Array in [[yes, "yes"], [no, "no"]]:
 			var one: Dictionary = {"is": held[i]}.merged(given[0][i])
 			tests.append({"do": "if", "if": [one], "then": [{"do": "add", "name": given[1]}], "else": [{"do": "add", "name": "not_" + given[1]}]})
 			tests.append({"do": "if", "if": [one.merged({"not": true})], "then": [{"do": "add", "name": "turned_" + given[1]}]})
-	teller = _teller({"events": [{"when": "game_begun", "do": tests}]})
+	teller = _teller({"events": [{"when": "game_begun", "do": tests}], "quests": {"q": {"title": "Q", "stages": [{"stage": "a", "text": "A"}]}}})
 	teller.on_loaded()
 	teller.on_frame(0.1)
 	await _frames()
-	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 10, "not_no": 10, "turned_no": 10})
+	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 11, "not_no": 11, "turned_no": 11})
 
 	teller = _teller({"events": [{"when": "game_begun", "do": [{"do": "run", "steps": "round"}, {"do": "mark", "name": "after"}]}],
 			"steps": {"round": [{"do": "add", "name": "n"}, {"do": "run", "steps": "round"}]}})
@@ -283,6 +284,34 @@ func _shops() -> void:
 	_check("then without what is sold out: %s" % [_pages[4]], _pages[4][2] == PackedStringArray(["<285>   60", "Sell <tale/blade>   30", "Leave"]))
 	_check("bought, sold and paid: %s" % _bag, _bag == {266: 0, "tale/blade": 0, 284: 1, 285: 1})
 	_check("the stock is kept: %s" % teller.save.story, teller.save.story.sold == {"smithy:284": 1, "smithy:285": 1} and teller.save.story.marks == {"left": 1})
+
+
+# ---- Quests ----
+
+func _quests() -> void:
+	_check("a stage there is not", "stage" in StoryFile.of(JSON.stringify({"format": 1, "quests": {"a": {"title": "A"}},
+			"steps": {"s": [{"do": "quest", "quest": "a", "stage": "x"}]}}), Words).problems[0])
+	var teller := _teller({"events": [{"when": "key_pressed", "key": "journal", "do": [{"do": "journal"}]},
+			{"when": "key_pressed", "key": "ask", "do": [{"do": "quest", "quest": "rats", "stage": "asked"}, {"do": "quest", "quest": "rats", "stage": "asked"}, {"do": "quest", "quest": "bell", "stage": "rung"}]},
+			{"when": "key_pressed", "key": "end", "do": [{"do": "quest", "quest": "rats", "stage": "over"},
+				{"do": "if", "if": [{"is": "quest", "quest": "rats"}], "then": [{"do": "mark", "name": "wrong"}]},
+				{"do": "if", "if": [{"is": "quest", "quest": "rats", "stage": "over"}], "then": [{"do": "mark", "name": "right"}]}]}],
+			"quests": {"rats": {"title": "Rats", "stages": [{"stage": "asked", "text": "Kill them."}, {"stage": "over", "text": "They are dead.", "ends": true}]},
+				"bell": {"title": "The Bell", "stages": [{"stage": "rung", "text": "Who rang it?"}]}}})
+	teller.on_key_pressed("journal")
+	await _frames()
+	_check("an empty journal", _pages == [["Journal", "Nothing is written here yet.", PackedStringArray()]])
+	teller.on_key_pressed("ask")
+	await _frames()
+	_check("a quest is told once: %s" % _did, _did == PackedStringArray(["notice Journal: Rats", "notice Journal: The Bell"]))
+	teller.on_key_pressed("end")
+	_pages.clear()
+	_answers = [1, 0, 2]
+	teller.on_key_pressed("journal")
+	await _frames()
+	_check("the journal: %s" % [_pages], _pages[0] == ["Journal", "1 to do.", PackedStringArray(["The Bell", "Rats (done)", "Close"])]
+			and _pages[1] == ["Rats", "Kill them.\n\nThey are dead.", PackedStringArray()] and _pages.size() == 3)
+	_check("  what it has come to: %s" % teller.save.story, teller.save.story.marks == {"right": 1} and _did[2] == "notice Done: Rats")
 
 
 # ---- People ----

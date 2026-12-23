@@ -30,7 +30,12 @@ const STEPS_LIST := "steps"
 const CONDITIONS_LIST := "conditions"
 const CHOICES_LIST := "choices"
 const GOODS_LIST := "goods"
+const STAGES_LIST := "stages"
 
+## What the player has to do, as the journal says it. It is begun, gone on with and ended by the step "quest", which says the stage.
+const QUEST := {"title": [TEXT, REQUIRED], "stages": [STAGES_LIST, []]}
+## ends: with this stage the quest is over
+const STAGE := {"stage": [NAME, REQUIRED], "text": [WORDS, REQUIRED], "ends": [YES, false]}
 const CHOICE := {"text": [TEXT, REQUIRED], "if": [CONDITIONS_LIST, []], "do": [STEPS_LIST, []]}
 ## stock: how many there are in the whole game; -1: no end of them
 const GOODS := {"item": [ITEM, REQUIRED], "price": [NUMBER, REQUIRED], "stock": [NUMBER, -1], "if": [CONDITIONS_LIST, []]}

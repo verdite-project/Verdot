@@ -180,13 +180,14 @@ func _conditions() -> void:
 		"level": [{"at_least": 4}, {"at_least": 5}], "attribute": [{"attribute": "strength", "at_least": 14}, {"attribute": "strength", "at_least": 15}],
 		"has": [{"item": "herb"}, {"item": "herb", "count": 2}], "setting": [{"setting": "s", "value": 2}, {"setting": "s"}],
 		"hp_below": [{"percent": 31}, {"percent": 30}], "chance": [{"percent": 100}, {"percent": 0}],
-		"marked": [{"name": "tried"}, {"name": "tried", "at_least": 2}]}
+		"marked": [{"name": "tried"}, {"name": "tried", "at_least": 2}], "quest": [{"quest": "q", "stage": "a"}, {"quest": "q", "stage": "b"}]}
 	_check("every condition is tried", tried.has_all(Words.CONDITIONS.keys()))
-	var steps := [{"do": "mark", "name": "tried"}]
+	var steps := [{"do": "mark", "name": "tried"}, {"do": "quest", "quest": "q", "stage": "a"}]
 	for word: String in tried:
 		for i in 2:
 			steps.append({"do": "if", "if": [{"is": word}.merged(tried[word][i])], "then": [{"do": "mark", "name": "%s %d" % [word, i]}]})
-	var teller: StoryTeller = await _begun({"events": [{"when": "game_begun", "do": steps}]})
+	var teller: StoryTeller = await _begun({"events": [{"when": "game_begun", "do": steps}],
+			"quests": {"q": {"title": "Q", "stages": [{"stage": "a", "text": "A"}, {"stage": "b", "text": "B"}]}}})
 	var marks: Dictionary = teller.save.story.marks
 	for word: String in tried:
 		_check("\"%s\" holds, and does not: %s" % [word, tried[word]], marks.has(word + " 0") and not marks.has(word + " 1"))

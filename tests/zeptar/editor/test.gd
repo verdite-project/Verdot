@@ -508,6 +508,7 @@ func _story(dock: Dock) -> void:
 			"if": [{"is": "has", "item": 284.0, "not": true}], "do": [{"do": "say", "text": "Hello"}, {"do": "warp", "area": "hall"},
 				{"do": "warp", "area": 5.0, "position": [1000.0, 2000.0, -3000.0], "heading": 1024.0}, {"do": "shop", "shop": "smithy"}]}],
 			"steps": {"both": [{"do": "stop"}]}, "shops": {"smithy": {"sells": [{"item": "moon_blade", "price": 3.0}]}},
+			"quests": {"rats": {"title": "Rats", "stages": [{"stage": "asked", "text": "Kill them."}, {"stage": "over", "text": "Done", "ends": true}]}},
 			"people": [{"creature": "smith", "does": "walk", "path": [[1000.0, 2000.0, 3000.0], [0.0, 0.0, 5.0]]}, {"creature": 5.0, "fights": "when_hurt", "safe": true}]}
 	AreaChanges.write(file, by_hand)
 	dock.edit_story()

@@ -7,7 +7,8 @@ const Kinds := preload("../story_words.gd")
 const Kit := preload("story_kit.gd")
 
 ## What each list in a field holds: the end of its class's name
-const LISTS := {Kinds.STEPS_LIST: "Step", Kinds.CONDITIONS_LIST: "Condition", Kinds.CHOICES_LIST: "Choice", Kinds.GOODS_LIST: "Goods"}
+const LISTS := {Kinds.STEPS_LIST: "Step", Kinds.CONDITIONS_LIST: "Condition", Kinds.CHOICES_LIST: "Choice", Kinds.GOODS_LIST: "Goods",
+		Kinds.STAGES_LIST: "Stage"}
 const TITLE := 40 # letters, of what it is called in a list
 
 var values := {} # field -> as the Inspector shows it, only where it is not left out

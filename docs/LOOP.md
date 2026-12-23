@@ -26,8 +26,10 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        (`story.json`) for Holyland too (PR #382).
 5. [ ] Both: [x] quests with a journal (Zeptar #162, Holyland #382); [x] sounds and music (#163, #383); [x] films (#164, #384);
        [x] the title, the logos, the opening and the ending (#165, #385); [x] a total conversion as an example,
-       `modding/examples/whole_game` (#166; Holyland `feat/whole-game`, on #385): Zeptar's "The Drowned Bell", Holyland's "The Keeper's Lamp".
-       [ ] own spell looks; [ ] own menus; [ ] new kinds of equipment; [ ] new player abilities.
+       `modding/examples/whole_game` (#166, Holyland #386): Zeptar's "The Drowned Bell", Holyland's "The Keeper's Lamp".
+       [x] new player abilities: pace, push,
+       leap (Holyland #387, Zeptar `feat/player-moves`); [ ] own menus: [x] pictures on the screen, the HUD hidden
+       (`feat/own-screens` in both), [ ] menus that hold the game; [ ] own spell looks; [ ] new kinds of equipment.
 
 Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
 creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.

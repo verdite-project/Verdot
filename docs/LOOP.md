@@ -21,8 +21,9 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        #156; [x] new magic 0 -> 256 (PR #157).
 3. [ ] Zeptar: [x] own new-game start (PR #158); [x] story events, dialogue, shops and creatures with a mind of their own, without
        code (`story.json`, PR #159); [x] several lights an area, and the disc's areas in another light (PR #160); [x] existing maps reshaped (#161).
-4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
-       settings and keys; more than 31 new magics.
+4. [ ] [x] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
+       settings and keys (Holyland PR #379); [x] more than 31 new magics (799, `feat/more-magic`, stacked on #379);
+       [ ] the stories without code (`story.json`) for Holyland too.
 5. [ ] Both: own spell looks, sounds and music, quests with a journal, own menus, cutscenes, new kinds of equipment, new
        player abilities; a mod that replaces the title, the start and all areas (total conversion), with an example.
 

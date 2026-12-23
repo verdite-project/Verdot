@@ -503,7 +503,8 @@ func _object(number: int) -> Array:
 
 
 func _magic_name(row: int) -> String:
-	return _magic_scripts[row][0] if _magic_scripts.has(row) else str(row)
+	var name: Variant = host.call("magic_name", row)
+	return name if name is String else str(row)
 
 
 # Each behaviour's `method`, one at a time; one turned off is skipped

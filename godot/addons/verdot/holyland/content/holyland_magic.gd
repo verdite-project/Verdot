@@ -1,8 +1,8 @@
 ## A magic of the mod's: a new one, made like one of the game's rows of magic, or a change to one of the game's. It looks
 ## and flies as the magic it is like (its effect); the fields are the game's (port/include/port/content.h), and one left
 ## at -1, or empty, stays that of the magic it is like. Kept as a .tres in the mod's magic/; Holyland reads content.json,
-## made from these (magic_files.gd). A weapon casts one by its Magic (a swing at full strength) or Second Magic (a bow's
-## shot). The game has room for 31 of a mod's; the spells the player learns (1 to 90) may be changed, not added to.
+## made from these (magic_files.gd). A weapon casts one by its Magic (the use button, a blow, then the magic button while it swings) or Second Magic (a bow's
+## shot), or a script. There is room for 799 in all mods; the spells the player learns (1 to 90) may be changed, not added to.
 @tool
 class_name HolylandMagic
 extends Resource

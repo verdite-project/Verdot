@@ -23,7 +23,7 @@ extends HolylandItem
 @export_range(-1, 149) var ammunition := -1
 
 @export_group("Magic")
-## The magic a swing at full strength casts: one of the mod's (magic/)
+## The magic cast by the use button, a blow, then the magic button while it swings, with a full gauge: one of the mod's (magic/)
 @export var magic: HolylandMagic
 ## One of the game's magic, when `magic` is none; -1: as the weapon it is like
 @export_range(-1, 255) var magic_the_game_s := -1

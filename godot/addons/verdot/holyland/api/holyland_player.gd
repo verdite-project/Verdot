@@ -127,6 +127,11 @@ func cast(what: Variant) -> bool:
 	return GameLink.yes("cast_magic", [str(what)])
 
 
+## Casts a magic for nothing: no MP, and the gauge need not be full nor is emptied. False when it cannot be, as one of fire under water.
+func launch(what: Variant) -> bool:
+	return GameLink.yes("launch_magic", [str(what)])
+
+
 ## HP back, to max_hp at most
 func heal(amount: int) -> void:
 	hp = mini(hp + maxi(amount, 0), max_hp)

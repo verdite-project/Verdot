@@ -2,7 +2,9 @@
 
 Working state of the loop that builds Verdot. Read this first each round; update "Progress" before ending one.
 
-**Ends when every step under "Second plan" is done**, with a final report.
+**Runs until 2026-12-23 11:00 local time** (owner): do not stop before then. If every step under "Second plan" is done
+earlier, go on making both games' mods more capable. Check `date` each round; start nothing after 10:30 that cannot be tested
+and committed by 11:00. Then a final report, with what is unfinished.
 
 ## Second plan (owner, 2026-12-23): mods limited by what people can make, not by the games' tables
 
@@ -55,6 +57,7 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
 - Holyland then uses this repository, pinned, on a new branch. PR #376 and its branch are not changed.
 - Local commits only. No PR, no release. The owner had this repository made on GitHub (verdite-project/Verdot, private) and
   pushed once, with Zeptar's decomp branch `feat/mod-hooks`; later commits stay local until the owner asks again.
+  Pushed again on 2026-12-23, before the second plan's work: this main, Zeptar's `feat/mods`, Holyland's `feat/verdot-repo`.
 - Go through every stage, new maps included, without waiting between stages. Short report after each stage.
 - A mod project is for one game. Holyland and Zeptar are separate kinds of project with separate code.
 - Script names are separate per game: Holyland's `Holyland*` stay, Zeptar's are `Zeptar*`. No shared script API.

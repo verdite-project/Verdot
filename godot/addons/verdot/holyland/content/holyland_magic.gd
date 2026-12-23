@@ -46,6 +46,8 @@ extends Resource
 @export_range(-1, 999) var refill_delay := -1
 ## The game's effect it shows (param/sfx.prm's); -1: as the magic it is like
 @export_range(-1, 1023) var effect := -1
+## Or an effect of the mod's
+@export var own_effect: HolylandEffect
 @export_enum("As It Is Like:-1", "Flies:0", "On the Player:1") var on_the_player := -1
 
 

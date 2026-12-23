@@ -7,6 +7,7 @@ extends RefCounted
 const ModFiles := preload("../mod_files.gd")
 const CreatureFiles := preload("creature_files.gd")
 const MagicFiles := preload("magic_files.gd")
+const EffectFiles := preload("effect_files.gd")
 const MOST_NAME := 48 # (port/content/content.cpp: an item's name)
 
 
@@ -117,6 +118,7 @@ static func write(notes: PackedStringArray) -> bool:
 		content["changes"] = changes
 	CreatureFiles.put_in(content, notes)
 	MagicFiles.put_in(content, notes)
+	EffectFiles.put_in(content, notes)
 	if content.size() == 1:
 		DirAccess.remove_absolute(file)
 		return true

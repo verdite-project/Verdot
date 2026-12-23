@@ -30,7 +30,7 @@ func scene_changed(root: Node) -> void:
 
 
 func resource_saved(resource: Resource) -> void:
-	if resource is HolylandItem or resource is HolylandCreature or resource is HolylandMagic:
+	if resource is HolylandItem or resource is HolylandCreature or resource is HolylandMagic or resource is HolylandEffect:
 		_dock.item_saved()
 
 

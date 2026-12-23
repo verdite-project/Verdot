@@ -94,6 +94,12 @@ func enter(to_map: int) -> bool:
 	return GameLink.yes("enter", [to_map])
 
 
+## Shows an effect at a place, flying in a direction if it is one that flies: a number of the game's own ("40"), or one of a mod's
+## ("my-mod/blood_star"). It is only seen: it hurts nobody. False when there is no room for more.
+func show_effect(effect: Variant, at: Vector3, toward := Vector3.FORWARD) -> bool:
+	return GameLink.yes("show_effect", [str(effect), at, toward])
+
+
 ## The enemies, and the game's people, alive in play now
 func enemies() -> Array[HolylandEnemy]:
 	var out: Array[HolylandEnemy] = []

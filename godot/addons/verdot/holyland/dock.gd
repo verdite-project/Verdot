@@ -10,6 +10,7 @@ const ContentFiles := preload("content/content_files.gd")
 const BehaviourFiles := preload("content/behaviour_files.gd")
 const CreatureFiles := preload("content/creature_files.gd")
 const MagicFiles := preload("content/magic_files.gd")
+const EffectFiles := preload("content/effect_files.gd")
 const ModFiles := preload("mod_files.gd")
 const OwnMap := preload("own/own_map.gd")
 const OwnMapFiles := preload("own/own_map_files.gd")
@@ -513,6 +514,12 @@ func _content_tab() -> Control:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		magic.add_child(button)
 	tab.add_child(magic)
+	var effects := HBoxContainer.new()
+	for button: Button in [_button("New Effect...", _ask_new_effect), _button("Change a Game's Effect...", _ask_change_effect)]:
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		effects.add_child(button)
+	effects.get_child(0).tooltip_text = "What a magic looks like and how it flies: a magic's Own Effect, or shown by a script"
+	tab.add_child(effects)
 	var more := HBoxContainer.new()
 	for button: Button in [_button("Change a Game's Item...", _ask_change), _button("Try It", _try_item)]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -546,6 +553,10 @@ func fill_items() -> void:
 		var line := "%s  (%sMagic, like %d)" % [MagicFiles.id_of(magic), "changes the game's " if magic.changes_the_game_s else "", magic.like]
 		if _item_filter.text == "" or line.containsn(_item_filter.text) or magic.shown_name.containsn(_item_filter.text):
 			_items.set_item_metadata(_items.add_item(line), magic.resource_path)
+	for effect in EffectFiles.all():
+		var line := "%s  (%sEffect, like %d)" % [EffectFiles.id_of(effect), "changes the game's " if effect.changes_the_game_s else "", effect.like]
+		if _item_filter.text == "" or line.containsn(_item_filter.text):
+			_items.set_item_metadata(_items.add_item(line), effect.resource_path)
 
 
 ## Writes content.json and the items' models into the mod, and says what is wrong
@@ -679,6 +690,24 @@ func _ask_change_magic() -> void:
 	_ask("Change a Game's Magic", "Change", {"Row (1 to 90: the spells the player learns)": which}, func() -> void:
 		var notes := PackedStringArray()
 		var path := MagicFiles.make_change(int(which.value), notes)
+		_made_content(path, notes))
+
+
+func _ask_new_effect() -> void:
+	var typed := LineEdit.new()
+	typed.placeholder_text = "Blood Star"
+	_ask("New Effect", "Create", {"Name": typed}, func() -> void:
+		var notes := PackedStringArray()
+		var path := EffectFiles.make(typed.text, notes)
+		_made_content(path, notes))
+
+
+func _ask_change_effect() -> void:
+	var which := SpinBox.new()
+	which.max_value = 1023
+	_ask("Change a Game's Effect", "Change", {"Effect (0 to 1023)": which}, func() -> void:
+		var notes := PackedStringArray()
+		var path := EffectFiles.make_change(int(which.value), notes)
 		_made_content(path, notes))
 
 

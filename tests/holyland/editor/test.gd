@@ -10,6 +10,7 @@ const MapChanges := preload("res://addons/verdot/holyland/map_changes.gd")
 const BehaviourFiles := preload("res://addons/verdot/holyland/content/behaviour_files.gd")
 const CreatureFiles := preload("res://addons/verdot/holyland/content/creature_files.gd")
 const MagicFiles := preload("res://addons/verdot/holyland/content/magic_files.gd")
+const EffectFiles := preload("res://addons/verdot/holyland/content/effect_files.gd")
 const ContentFiles := preload("res://addons/verdot/holyland/content/content_files.gd")
 const ModFiles := preload("res://addons/verdot/holyland/mod_files.gd")
 const OldScenes := preload("res://addons/verdot/holyland/old_scenes.gd")
@@ -336,6 +337,21 @@ func _magic_and_objects(dock: Dock) -> void:
 	bolt.like = 91
 	bolt.mp_cost = 3
 	bolt.attack = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 120])
+	var star := load(EffectFiles.make("Blood Star", notes)) as HolylandEffect
+	var burst := load(EffectFiles.make("Burst", notes)) as HolylandEffect
+	burst.like = 5
+	burst.colours = PackedColorArray([Color.RED, Color.WHITE]) # (two are not four)
+	ResourceSaver.save(burst)
+	star.like = 14
+	star.tint = Color("c01020")
+	star.size = 150
+	star.on_end = burst
+	star.then = [burst]
+	star.parts = {"1": {"speed": 20}}
+	ResourceSaver.save(star)
+	_check("  effects are made, and a change to one", star.resource_path == "res://mods/my-mod/effects/blood_star.tres" and notes.is_empty()
+			and EffectFiles.make_change(87, notes) == "res://mods/my-mod/effects/change_0087.tres")
+	bolt.own_effect = star
 	ResourceSaver.save(bolt)
 	var behaviour := BehaviourFiles.make_for(bolt, notes)
 	_check("  its behaviour is made", behaviour == "res://mods/my-mod/scripts/blood_bolt.gd"
@@ -348,10 +364,18 @@ func _magic_and_objects(dock: Dock) -> void:
 	var made: Dictionary = content.get("magic", {}).get("blood_bolt", {})
 	_check("content.json has the magic", made.get("like") == 91.0 and made.get("mp_cost") == 3.0
 			and made.get("name") == "Blood Bolt" and made.get("behaviour") == "scripts/blood_bolt.gd"
-			and made.get("attack", []).size() == 9 and content.get("magic_changes", {}).has("1") and notes.is_empty())
+			and made.get("attack", []).size() == 9 and content.get("magic_changes", {}).has("1")
+			and made.get("effect") == "blood_star")
+	var shown: Dictionary = content.get("effects", {}).get("blood_star", {})
+	_check("  and its effect", shown.get("like") == 14.0 and shown.get("tint") == "#c01020" and shown.get("size") == 150.0
+			and shown.get("on_end") == "burst" and shown.get("then") == ["burst", null, null] and shown.get("then_frames") == [0.0, 0.0, 0.0]
+			and shown.get("parts") == {"1": {"speed": 20.0}} and content.get("effect_changes", {}).has("87"))
+	_check("  a list of colours that is not four is told and left out", notes.size() == 1 and notes[0].contains("colours")
+			and not content.effects.burst.has("colours"))
 	_check("  and the sword casts it", content.get("items", {}).get("test_sword", {}).get("magic") == "blood_bolt")
-	if not notes.is_empty():
+	if notes.size() != 1:
 		print("\n".join(notes))
+	notes.clear()
 
 	dock.open_map(120)
 	await _frames(5)

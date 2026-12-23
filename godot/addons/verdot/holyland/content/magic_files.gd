@@ -5,6 +5,7 @@ extends RefCounted
 
 const ModFiles := preload("../mod_files.gd")
 const ContentFiles := preload("content_files.gd")
+const EffectFiles := preload("effect_files.gd")
 const ROOM := 799 # (Magics::most in port/content/magics.cpp)
 
 
@@ -64,6 +65,10 @@ static func put_in(content: Dictionary, notes: PackedStringArray) -> void:
 				fields["behaviour"] = path.trim_prefix(ModFiles.folder() + "/")
 			else:
 				notes.append("%s: its behaviour %s is not in the mod's folder: it is left out." % [id_of(one), path])
+		if one.own_effect != null:
+			fields["effect"] = EffectFiles.id_of(one.own_effect)
+			if not one.own_effect.resource_path.begins_with(EffectFiles.folder() + "/"):
+				notes.append("%s: its effect is not one of the mod's (in %s)." % [id_of(one), EffectFiles.folder()])
 		for list: Array in [["attack", 9], ["cures", 6], ["strength_bonus", 9], ["defence_bonus", 9]]:
 			var size: int = one.get(list[0]).size()
 			if size != 0 and size != list[1]:

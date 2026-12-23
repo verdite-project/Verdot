@@ -24,6 +24,9 @@ std::optional<Picture> read_png(std::span<const std::byte> file, std::string &pr
 // `width` * `height` pixels for a screen of 4:3, whatever shape its pixels are: what is over at the sides, or above and below, is cut off
 Picture for_screen(const Picture &picture, int width, int height);
 
+// All of it, `width` * `height` pixels
+Picture resized(const Picture &picture, int width, int height);
+
 // As the PlayStation has pixels: 5 bits each of red, green and blue from the lowest, dithered. None is 0, which it does not draw
 std::vector<std::uint16_t> in_15_bits(const Picture &picture);
 

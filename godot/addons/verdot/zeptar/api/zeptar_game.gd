@@ -206,6 +206,11 @@ func end_film() -> void:
 	GameLink.ask("end_film")
 
 
+## The game's own HUD: false takes it away, for a mod that shows its own (show_picture, show_text). Shown again when a game is begun or loaded
+func show_hud(shown: bool) -> void:
+	GameLink.ask("show_hud", [shown])
+
+
 func is_filming() -> bool:
 	return GameLink.yes("is_filming")
 

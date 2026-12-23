@@ -24,6 +24,7 @@ const PLACES := "places"       # a list of them
 const DOES := "does"
 const FIGHTS := "fights"
 const FILE := "file"           # a sound in the mod's folder, "sounds/bell.ogg"
+const PICTURE := "picture"     # one too, "ui/heart.png"
 const PLACE := "place"         # [x, y, z] in the game's units, as in the mod's other files
 const HEADING := "heading"     # in the game's units too
 const ATTRIBUTE := "attribute" # by name, "strength"
@@ -36,12 +37,15 @@ const STAGES_LIST := "stages"
 ## Steps that are the same in every game. loudness: percent of what the file has.
 ## play: a sound of the mod's own, from a place or everywhere. play_music: the mod's own music until another, or with no file to what "music" says
 ## film: the picture is seen from a place, and the player is held and unhurt, until film_end; seconds: how long the camera takes to get there
+## picture: kept on the screen by that name until one without a file, or a load. hud: the game's own, gone or there again
 ## the_end: the game is over: its ending and the title, or the title alone
 const SHARED_STEPS := {
 	"play": {"file": [FILE, REQUIRED], "loudness": [NUMBER, 100], "position": [PLACE, []], "reach": [REAL, 0.0]},
 	"play_music": {"file": [FILE, ""], "loudness": [NUMBER, 100], "fade": [REAL, 2.0]},
 	"film": {"position": [PLACE, REQUIRED], "looks_at": [PLACE, REQUIRED], "seconds": [REAL, 0.0]},
 	"film_end": {},
+	"picture": {"name": [NAME, REQUIRED], "file": [PICTURE, ""], "across": [REAL, 0.5], "down": [REAL, 0.5], "height": [REAL, 0.2]},
+	"hud": {"shown": [YES, true]},
 	"the_end": {"ending": [YES, true]},
 	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, REQUIRED]},
 	"journal": {},

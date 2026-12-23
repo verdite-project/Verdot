@@ -152,6 +152,8 @@ func _simple(given: Variant, what: String) -> Variant:
 			return given if given is String else null
 		Kinds.FILE:
 			return given if given is String and (given == "" or given.get_extension().to_lower() in ["ogg", "wav"]) else null
+		Kinds.PICTURE:
+			return given if given is String and (given == "" or given.get_extension().to_lower() == "png") else null
 		Kinds.NUMBER:
 			return int(given) if is_number and absf(given) <= 1.0e9 else null
 		Kinds.REAL, Kinds.HEADING:

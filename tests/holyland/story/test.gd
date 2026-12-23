@@ -47,7 +47,7 @@ func follow(sound: HolylandSound) -> void:
 	_did.append("from %s %s %s" % [sound.place, sound.reach, sound.loudness])
 
 
-func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> Variant:
+func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null, _e: Variant = null, _f: Variant = null, _g: Variant = null) -> Variant:
 	match name:
 		"count_of": return _bag.get(a, 0)
 		"give":
@@ -156,7 +156,7 @@ func _steps() -> void:
 		{"do": "map_flag", "flag": 5, "map": 2}, {"do": "map_flag", "flag": 6}, {"do": "sound", "sound": 9}, {"do": "sound", "sound": 9, "bank": "menu"},
 		{"do": "play", "file": "a.ogg"}, {"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
 		{"do": "run_script", "script": 31}, {"do": "face_player"}, {"do": "face_player", "creature": "kind 107"}, {"do": "walk", "seconds": 0.05}.merged(here), {"do": "hurt", "by": 5},
-		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
+		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "picture", "name": "map", "file": "ui/map.png"}, {"do": "picture", "name": "map"}, {"do": "hud"}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
 		{"do": "warp", "map": 0, "heading": 90}.merged(here), {"do": "mark", "name": "end"}]}]})
 	var used := HolylandTalk.new()
 	used.enemy = HolylandEnemy.new(7)
@@ -171,7 +171,7 @@ func _steps() -> void:
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4! 4.0", "player_gain_experience 5", "teach_magic 12", "launch_magic tale/frost", "play_sound common 9 100", "play_sound menu 9 100",
 			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
-			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
+			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "show_picture tale map ui/map.png", "hide_picture tale map", "show_hud true", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted[i] if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])

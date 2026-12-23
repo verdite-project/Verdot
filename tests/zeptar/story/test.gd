@@ -55,7 +55,7 @@ func follow(sound: ZeptarSound) -> void:
 	_did.append("from %s %s %s" % [sound.place, sound.reach, sound.loudness])
 
 
-func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null, _e: Variant = null) -> Variant:
+func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null, e: Variant = null, f: Variant = null, _g: Variant = null) -> Variant:
 	match name:
 		"ask_page":
 			_pages.append([a, b, c.split("\n", false)])
@@ -93,7 +93,7 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"player_heading": return 1024
 		"player_on_ground": return _on_ground.pop_front() if _on_ground.size() > 1 else _on_ground[0]
 		"setting": return 2
-		_: _did.append(" ".join([name, a, b, c, d].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
+		_: _did.append(" ".join([name, a, b, c, d, e, f].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
 	return null
 
 
@@ -182,7 +182,7 @@ func _steps() -> void:
 	_check("gave 2, took 1, nothing that is not there: %s" % _bag, _bag == {"tale/blade": 1})
 	_check("the flag", _flags == {3: true})
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
-	var wanted := ["notice 4!", "show_text tale count 4 500", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
+	var wanted := ["notice 4!", "show_text tale count 4 500 150", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
 			"object_open 69641", "object_remove 69636", "spawn tale/smith", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
 			"creature_act 7 3", "wait 0.1", "creature_turn 7 1838 false", "creature_roam 7", "creature_act 7 3", "wait 0.1", "creature_hurt 7 5", "creature_hurt 7 32767",
 			"player_set mp 2", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2"]
@@ -329,14 +329,17 @@ func _quests() -> void:
 func _films() -> void:
 	var teller := _teller({"events": [{"when": "key_pressed", "key": "see", "do": [
 			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [1000, -2000, 2000]},
-			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [2000, -1000, 3000], "seconds": 1.5}, {"do": "film_end"}, {"do": "the_end"}, {"do": "the_end", "ending": false}]}]})
+			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [2000, -1000, 3000], "seconds": 1.5}, {"do": "film_end"},
+			{"do": "picture", "name": "map", "file": "ui/map.png", "down": 1, "height": 0.5}, {"do": "picture", "name": "map"}, {"do": "hud", "shown": false}, {"do": "the_end"}, {"do": "the_end", "ending": false}]}]})
 	teller.on_key_pressed("see")
-	_check("a film: %s" % _did, _did == PackedStringArray(["film (1.0, 2.0, -3.0) -180.0 0.0 0.0", "film (1.0, 2.0, -3.0) -90.0 45.0 1.5", "end_film", "leave_game ending", "leave_game title"]))
+	_check("a film: %s" % _did, _did == PackedStringArray(["film (1.0, 2.0, -3.0) -180.0 0.0 0.0", "film (1.0, 2.0, -3.0) -90.0 45.0 1.5", "end_film", "show_picture tale map ui/map.png 500 1000 500", "hide_picture tale map", "show_hud false",
+			"leave_game ending", "leave_game title"]))
 
 
 # ---- Sounds and music ----
 
 func _music() -> void:
+	_check("a file that is no picture", "file" in StoryFile.of(JSON.stringify({"format": 1, "steps": {"a": [{"do": "picture", "name": "a", "file": "a.jpg"}]}}), Words).problems[0])
 	_check("a file that is no sound", "file" in StoryFile.of(JSON.stringify({"format": 1, "music": [{"file": "a.mp3"}]}), Words).problems[0])
 	var story := {"events": [
 			{"when": "key_pressed", "key": "bell", "do": [{"do": "play", "file": "a.ogg", "loudness": 50}, {"do": "play", "file": "b.wav", "position": [1000, -2000, 3000]},

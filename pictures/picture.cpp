@@ -42,32 +42,50 @@ std::vector<Cover> covers(double from, double length, int count, int limit) {
 
 } // namespace
 
-Picture for_screen(const Picture &picture, int width, int height) {
-    if (picture.width <= 0 || picture.height <= 0) {
-        return {};
-    }
-    const double shown_width = std::min<double>(picture.width, picture.height * 4.0 / 3.0), shown_height = shown_width * 3.0 / 4.0;
-    const auto across = covers((picture.width - shown_width) / 2, shown_width, width, picture.width);
-    const auto down = covers((picture.height - shown_height) / 2, shown_height, height, picture.height);
-    Picture out{width, height, {}};
-    out.rgba.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+namespace {
+
+// The means of what each row and column covers; a see-through pixel's colour counts as little as it is seen
+Picture means(const Picture &picture, const std::vector<Cover> &across, const std::vector<Cover> &down) {
+    Picture out{static_cast<int>(across.size()), static_cast<int>(down.size()), {}};
+    out.rgba.reserve(across.size() * down.size() * 4);
     for (const Cover &row : down) {
         for (const Cover &column : across) {
-            std::array<float, 4> sum{};
+            std::array<float, 4> sum{}; // (the colours times how much they are seen)
             for (std::size_t y = 0; y < row.shares.size(); y++) {
                 for (std::size_t x = 0; x < column.shares.size(); x++) {
                     const std::size_t at = index_of(picture, column.first + static_cast<int>(x), row.first + static_cast<int>(y));
-                    for (std::size_t c = 0; c < 4; c++) {
-                        sum[c] += static_cast<float>(picture.rgba[at + c]) * row.shares[y] * column.shares[x];
+                    const float seen = static_cast<float>(picture.rgba[at + 3]) * row.shares[y] * column.shares[x];
+                    for (std::size_t c = 0; c < 3; c++) {
+                        sum[c] += static_cast<float>(picture.rgba[at + c]) * seen;
                     }
+                    sum[3] += seen;
                 }
             }
-            for (const float value : sum) {
+            for (std::size_t c = 0; c < 4; c++) {
+                const float value = c == 3 || sum[3] <= 0.0F ? sum[c] : sum[c] / sum[3];
                 out.rgba.push_back(static_cast<std::uint8_t>(std::clamp(std::lround(value), 0L, 255L)));
             }
         }
     }
     return out;
+}
+
+} // namespace
+
+Picture for_screen(const Picture &picture, int width, int height) {
+    if (picture.width <= 0 || picture.height <= 0 || width <= 0 || height <= 0) {
+        return {};
+    }
+    const double shown_width = std::min<double>(picture.width, picture.height * 4.0 / 3.0), shown_height = shown_width * 3.0 / 4.0;
+    return means(picture, covers((picture.width - shown_width) / 2, shown_width, width, picture.width),
+        covers((picture.height - shown_height) / 2, shown_height, height, picture.height));
+}
+
+Picture resized(const Picture &picture, int width, int height) {
+    if (picture.width <= 0 || picture.height <= 0 || width <= 0 || height <= 0) {
+        return {};
+    }
+    return means(picture, covers(0, picture.width, width, picture.width), covers(0, picture.height, height, picture.height));
 }
 
 std::vector<std::uint16_t> in_15_bits(const Picture &picture) {

@@ -56,6 +56,12 @@ int main(int count, char **args) {
     check(std::ranges::all_of(verdot::in_15_bits(white), [](auto pixel) { return pixel == 0x7FFF; }), "white is white");
 
 
+    const verdot::Picture halves{2, 1, {200, 100, 50, 255, 0, 0, 0, 0}}; // one seen, one not
+    const verdot::Picture one = verdot::resized(halves, 1, 1);
+    check(one.width == 1 && one.height == 1 && one.rgba == std::vector<std::uint8_t>{200, 100, 50, 128}, "what is not seen gives no colour");
+    const verdot::Picture wide = verdot::resized(*shades, 32, 32);
+    check(wide.width == 32 && wide.height == 32 && std::abs(wide.rgba[0] - 2) <= 1 && std::abs(wide.rgba[31 * 4] - 250) <= 2, "all of it, in another shape");
+    check(verdot::resized(*shades, 0, 5).rgba.empty(), "none of no size");
     check(!verdot::read_png({}, problem) && !problem.empty(), "nothing is no picture");
     std::minstd_rand random(1);
     for (int i = 0; i < 3000; i++) {

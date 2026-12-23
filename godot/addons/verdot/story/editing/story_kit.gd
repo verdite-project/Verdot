@@ -72,25 +72,25 @@ func make_mod() -> bool:
 
 # ---- For all ----
 
-const SOUND_FILES: Array[String] = ["ogg", "wav"]
+const FILES := {Kinds.FILE: ["ogg", "wav"], Kinds.PICTURE: ["png"]} # the kinds of fields that are a file of the mod's
 
 
 ## What the Inspector offers for a kind of field
 func offered(what: String) -> PackedStringArray:
-	return _files_in(folder(), "") if what == Kinds.FILE else names(what)
+	return _files_in(folder(), "", FILES[what]) if FILES.has(what) else names(what)
 
 
 # The mod's sounds, as story.json names them: "sounds/bell.ogg"
-static func _files_in(mod: String, within: String) -> PackedStringArray:
+static func _files_in(mod: String, within: String, kinds: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	var at := mod.path_join(within)
 	if not DirAccess.dir_exists_absolute(at):
 		return out
 	for file in DirAccess.get_files_at(at):
-		if file.get_extension().to_lower() in SOUND_FILES:
+		if file.get_extension().to_lower() in kinds:
 			out.append(within.path_join(file))
 	for inner in DirAccess.get_directories_at(at):
-		out.append_array(_files_in(mod, within.path_join(inner)))
+		out.append_array(_files_in(mod, within.path_join(inner), kinds))
 	return out
 
 

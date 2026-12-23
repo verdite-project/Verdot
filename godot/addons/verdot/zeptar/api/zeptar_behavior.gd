@@ -60,3 +60,17 @@ func key_bound(key: String) -> String:
 func show_text(named: String, text: String, at := Vector2(0.5, 0.15)) -> void:
 	var place := (at.clamp(Vector2.ZERO, Vector2.ONE) * 1000.0).round()
 	GameLink.ask("show_text", [mod_id, named, text, int(place.x), int(place.y)])
+
+
+## Keeps a picture on the screen over the game, over what is there and under the texts: a PNG file in the mod's folder, "ui/heart.png". `named` as
+## in show_text. at: 0 to 1 across and down, its left edge at the picture's left at 0, its right edge at the right at 1. height: of the
+## screen's; its own shape says how wide it is. part: how much of it is shown from the left, 0 to 1, for a bar. Shown again under the same
+## name it takes the place of the one before. Gone when a game is begun or loaded. False: there is no such picture, or no room for it.
+func show_picture(named: String, file: String, at := Vector2(0.5, 0.5), height := 0.2, part := 1.0) -> bool:
+	var place := (at.clamp(Vector2.ZERO, Vector2.ONE) * 1000.0).round()
+	return GameLink.yes("show_picture", [mod_id, named, file, int(place.x), int(place.y), roundi(clampf(height, 0.0, 1.0) * 1000.0),
+			roundi(clampf(part, 0.0, 1.0) * 1000.0)])
+
+
+func hide_picture(named: String) -> void:
+	GameLink.ask("hide_picture", [mod_id, named])

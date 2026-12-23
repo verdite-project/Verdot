@@ -23,6 +23,8 @@ var _file: StoryFile
 var _words: GDScript
 var _setting: Callable   # (key) -> int
 var _show_text: Callable # (named, text, at)
+var _show_picture: Callable # (named, file, at, height) -> bool
+var _hide_picture: Callable # (named)
 var _near := {}  # event's place -> true, while the player is there
 var _busy := {}  # event's place -> true, while its steps are done
 var _until_look := 0.0
@@ -50,6 +52,8 @@ func _init(file: StoryFile, words: GDScript, teller: Object) -> void:
 	mod_id = teller.mod_id
 	_setting = Callable(teller, "setting")
 	_show_text = Callable(teller, "show_text")
+	_show_picture = Callable(teller, "show_picture")
+	_hide_picture = Callable(teller, "hide_picture")
 
 
 # ---- What happens ----
@@ -356,6 +360,17 @@ func _do_film(step: Dictionary, _about: About) -> void:
 
 func _do_film_end(_step: Dictionary, _about: About) -> void:
 	game.end_film()
+
+
+func _do_picture(step: Dictionary, _about: About) -> void:
+	if step.file == "":
+		_hide_picture.call(step.name)
+	else:
+		_show_picture.call(step.name, step.file, Vector2(step.across, step.down), step.height)
+
+
+func _do_hud(step: Dictionary, _about: About) -> void:
+	game.show_hud(step.shown)
 
 
 func _do_the_end(step: Dictionary, _about: About) -> void:

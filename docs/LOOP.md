@@ -55,7 +55,12 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
 - Verdot is its own repository, here. It is moved out of Holyland, not rewritten: source is Holyland's branch
   `feat/verdot` (same tip as `feat/verdot-bodies`), history kept.
 - Holyland then uses this repository, pinned, on a new branch. PR #376 and its branch are not changed.
-- Local commits only. No PR, no release. The owner had this repository made on GitHub (verdite-project/Verdot, private) and
+- **Zeptar's and Holyland's changes each go in pull requests of their own** (owner, 2026-12-23): a branch for each piece of
+  work, pushed, with a PR that says what it adds, what was checked and what was not (no AI credit, no session link). Stack on
+  the PR it needs. Before pushing to a PR that exists, look for PR Steward's labels. Merging is the owner's. The decomp's
+  branch a PR pins is pushed too. First ones: Zeptar `feat/mods` (draft until main's conflicts are solved), Holyland
+  `feat/verdot-repo` on #376. Next: Zeptar `feat/mod-items` (decomp `feat/item-room`), on `feat/mods`.
+- Verdot itself: local commits, pushed when a PR pins a newer one (a PR must not name a commit GitHub lacks). No release. The owner had this repository made on GitHub (verdite-project/Verdot, private) and
   pushed once, with Zeptar's decomp branch `feat/mod-hooks`; later commits stay local until the owner asks again.
   Pushed again on 2026-12-23, before the second plan's work: this main, Zeptar's `feat/mods`, Holyland's `feat/verdot-repo`.
 - Go through every stage, new maps included, without waiting between stages. Short report after each stage.

@@ -2,7 +2,9 @@
 ## and flies as the magic it is like (its effect); the fields are the game's (port/include/port/content.h), and one left
 ## at -1, or empty, stays that of the magic it is like. Kept as a .tres in the mod's magic/; Holyland reads content.json,
 ## made from these (magic_files.gd). A weapon casts one by its Magic (the use button, a blow, then the magic button while it swings) or Second Magic (a bow's
-## shot), or a script. There is room for 799 in all mods; the spells the player learns (1 to 90) may be changed, not added to.
+## shot), or a script;
+## and the player holds and casts one they have learned (player.teach, or a story's "teach"), as the game's own spells: the menus have it, with the
+## picture and the school of the one it is like. There is room for 799 in all mods.
 @tool
 class_name HolylandMagic
 extends Resource
@@ -15,6 +17,8 @@ extends Resource
 @export var behaviour: Script
 ## Its name in the menus; empty: the file's name (a new one), or as it is (a change)
 @export var shown_name := ""
+## What the menus say of it; empty: as of the one it is like
+@export_multiline var text := ""
 @export_range(-1, 999) var mp_cost := -1
 
 @export_group("Hit")
@@ -58,6 +62,8 @@ func fields() -> Dictionary:
 		out["like"] = like
 	if shown_name != "":
 		out["name"] = shown_name
+	if text != "" and not changes_the_game_s:
+		out["text"] = text
 	for field: String in ["mp_cost", "radius", "stun_frames", "knockback", "instant_kill_chance", "heal", "heal_at_once",
 			"heal_step_frames", "bonus_frames", "charge_divisor", "refill_delay", "effect", "on_the_player"]:
 		if get(field) >= 0:

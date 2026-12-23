@@ -129,19 +129,25 @@ func magic_in_hand() -> int:
 	return GameLink.number("magic_in_hand")
 
 
-## Takes a learned spell of the game's in the left hand, "" none. False when it is not learned, or not one for the hand.
+## Takes a learned magic in the left hand, one of the game's or of a mod's, "" none. False when it is not learned, or not one for the hand.
 func hold_magic(what: Variant) -> bool:
 	return GameLink.yes("hold_magic", [str(what)])
 
 
-## The level the player has a magic's spell at, 0 not learned: a number of the game's own ("12"; three to a spell)
+## The level the player has a magic's spell at, 0 not learned: a number of the game's own ("12"; three to a spell). A mod's has one level.
 func magic_level(of: Variant) -> int:
 	return GameLink.number("magic_level", [str(of)])
 
 
-## Teaches a magic's spell, and those before it in its school. False for one that is not learned: a mod's, or an item's
+## Teaches a magic: one of the game's spells, with those before it in its school, or a mod's ("my-mod/cold_fire"). The menus have it from
+## then on, and saves keep it. False for an item's magic.
 func teach(what: Variant) -> bool:
 	return GameLink.yes("teach_magic", [str(what)])
+
+
+## Takes a mod's magic from what the player knows, and out of the hand. False for one of the game's: those are never forgotten.
+func forget(what: Variant) -> bool:
+	return GameLink.yes("forget_magic", [str(what)])
 
 
 ## Casts a magic, any there is: "my-mod/blood_bolt" too. False when the player cannot now: too little MP, or the gauge still filling. No

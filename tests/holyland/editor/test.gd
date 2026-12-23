@@ -336,6 +336,7 @@ func _magic_and_objects(dock: Dock) -> void:
 	var bolt := load(path) as HolylandMagic
 	bolt.like = 91
 	bolt.mp_cost = 3
+	bolt.text = "It bites."
 	bolt.attack = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 120])
 	var star := load(EffectFiles.make("Blood Star", notes)) as HolylandEffect
 	var burst := load(EffectFiles.make("Burst", notes)) as HolylandEffect
@@ -363,7 +364,7 @@ func _magic_and_objects(dock: Dock) -> void:
 	var content: Dictionary = MapChanges.read(ModFiles.folder() + "/content.json")
 	var made: Dictionary = content.get("magic", {}).get("blood_bolt", {})
 	_check("content.json has the magic", made.get("like") == 91.0 and made.get("mp_cost") == 3.0
-			and made.get("name") == "Blood Bolt" and made.get("behaviour") == "scripts/blood_bolt.gd"
+			and made.get("name") == "Blood Bolt" and made.get("text") == "It bites." and made.get("behaviour") == "scripts/blood_bolt.gd"
 			and made.get("attack", []).size() == 9 and content.get("magic_changes", {}).has("1")
 			and made.get("effect") == "blood_star")
 	var shown: Dictionary = content.get("effects", {}).get("blood_star", {})

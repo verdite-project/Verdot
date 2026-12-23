@@ -65,6 +65,8 @@ static func put_in(content: Dictionary, notes: PackedStringArray) -> void:
 				fields["behaviour"] = path.trim_prefix(ModFiles.folder() + "/")
 			else:
 				notes.append("%s: its behaviour %s is not in the mod's folder: it is left out." % [id_of(one), path])
+		if one.changes_the_game_s and one.text != "":
+			notes.append("%s: the text of the game's own magic is in text.json: its text is left out." % id_of(one))
 		if one.own_effect != null:
 			fields["effect"] = EffectFiles.id_of(one.own_effect)
 			if not one.own_effect.resource_path.begins_with(EffectFiles.folder() + "/"):

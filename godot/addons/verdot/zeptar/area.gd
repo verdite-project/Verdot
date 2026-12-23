@@ -4,6 +4,8 @@
 extends Node3D
 
 const AreaData := preload("area_data.gd")
+const LightPlace := preload("light_place.gd")
+const LightShare := preload("light_share.gd")
 const MapFile := preload("map_making/map_file.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
@@ -28,12 +30,14 @@ var events_off := 0
 		map_file = file
 		_show_map()
 @export_enum("Tower:tower", "Cave:cave", "Fire:fire") var light := "tower"
-@export_color_no_alpha var light_colour := Color.WHITE ## What the light is multiplied by: white leaves it as it is
-@export_range(0.0, 4.0, 0.05) var brightness := 1.0 ## How bright the light is; 1 is as in the game's own areas
-@export_range(0.25, 4.0, 0.05) var sight := 1.0 ## How far one sees before the dark; 1 is as in the game's own areas
 @export_file("*.png", "*.jpg", "*.webp") var title_file := "" ## Shown over the area as the player comes in: square, on black
 @export var sounds := 17 ## The disc's area whose sounds it has
 @export var music := 17  ## The disc's area whose music it has
+
+@export_group("Light")
+@export_color_no_alpha var light_colour := Color.WHITE ## What the light is multiplied by: white leaves it as it is
+@export_range(0.0, 4.0, 0.05) var brightness := 1.0 ## How bright the light is; 1 is as the disc has it
+@export_range(0.25, 4.0, 0.05) var sight := 1.0 ## How far one sees before the dark; 1 is as the disc has it
 
 const EVENTS: Array[String] = ["arrival", "frame", "examine", "items", "objects", "death", "creatures"]
 
@@ -75,11 +79,7 @@ func distance_along(from: Vector3, direction: Vector3) -> float:
 ## "new_area" of the mod's file (Zeptar's docs/MODS.md), and back
 func own_settings() -> Dictionary:
 	var out := {"map_file": map_file, "light": light, "sounds": sounds, "music": music}
-	var percent := _light_percent()
-	if percent != [100, 100, 100]:
-		out["light_percent"] = percent
-	if roundi(sight * 100) != 100:
-		out["sight_percent"] = roundi(sight * 100)
+	out.merge(_light())
 	if key != "" and title != "":
 		out["name"] = title
 	if title_file != "":
@@ -95,10 +95,7 @@ func take_own(changes: Dictionary) -> void:
 	own = true
 	title = settings.get("name", "") if key != "" else changes.get("names", {}).get("areas", {}).get(str(number), "")
 	light = settings.get("light", light)
-	var percent: Array = settings.get("light_percent", [100, 100, 100])
-	brightness = maxf(percent.max(), 1.0) / 100.0
-	light_colour = Color(percent[0] / 100.0 / brightness, percent[1] / 100.0 / brightness, percent[2] / 100.0 / brightness)
-	sight = settings.get("sight_percent", 100) / 100.0
+	_take_light(settings)
 	title_file = settings.get("title_file", "")
 	sounds = int(settings.get("sounds", sounds))
 	music = int(settings.get("music", music))
@@ -113,9 +110,45 @@ func take_own(changes: Dictionary) -> void:
 		start.owner = self
 
 
-# Of the game's light: red, green and blue
-func _light_percent() -> Array:
-	return [light_colour.r, light_colour.g, light_colour.b].map(func(part: float) -> int: return clampi(roundi(part * brightness * 100), 0, 400))
+## "lighting" of the mod's file: the light of one of the disc's areas, and the places in any with a light of their own
+func lighting() -> Dictionary:
+	var out := {} if own else _light()
+	var places := light_places().map(func(place: LightPlace) -> Dictionary: return place.to_json(global_transform.affine_inverse() * place.global_position if is_inside_tree() else place.position))
+	if not places.is_empty():
+		out["places"] = places
+	return out
+
+
+func take_lighting(given: Dictionary) -> void:
+	if given.has("light_percent") or given.has("sight_percent"):
+		_take_light(given)
+	for one: Dictionary in given.get("places", []):
+		var place := LightPlace.new()
+		place.name = "Light"
+		place.take(one)
+		add_child(place, true)
+		place.owner = self
+
+
+func light_places() -> Array:
+	return find_children("*", "Node3D").filter(func(node: Node) -> bool: return node is LightPlace)
+
+
+# What is not as the game has it
+func _light() -> Dictionary:
+	var out := {}
+	if LightShare.percent(light_colour, brightness) != LightShare.AS_IT_IS:
+		out["light_percent"] = LightShare.percent(light_colour, brightness)
+	if roundi(sight * 100) != 100:
+		out["sight_percent"] = roundi(sight * 100)
+	return out
+
+
+func _take_light(given: Dictionary) -> void:
+	var shown := LightShare.shown(given.get("light_percent", LightShare.AS_IT_IS))
+	light_colour = shown[0]
+	brightness = shown[1]
+	sight = given.get("sight_percent", 100) / 100.0
 
 
 ## Every record's node, wherever in the scene it was put
@@ -243,7 +276,9 @@ static func _walked_mesh(ground: TriangleMesh) -> ArrayMesh:
 
 # An area of the disc's has none of these to choose
 func _validate_property(property: Dictionary) -> void:
-	if property.name in ["title", "map_file", "light", "light_colour", "brightness", "sight", "title_file", "sounds", "music"] and not own:
+	if property.name in ["title", "map_file", "light", "title_file", "sounds", "music"] and not own:
+		property.usage = PROPERTY_USAGE_NONE
+	elif property.name in ["light_colour", "brightness", "sight"] and number == AreaData.SHARED:
 		property.usage = PROPERTY_USAGE_NONE
 	elif property.name == "events_off" and (own or number == AreaData.SHARED):
 		property.usage = PROPERTY_USAGE_NONE

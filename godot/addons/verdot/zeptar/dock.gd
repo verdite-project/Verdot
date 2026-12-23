@@ -7,6 +7,7 @@ const AreaChanges := preload("area_changes.gd")
 const AreaData := preload("area_data.gd")
 const BehaviourFiles := preload("behaviour_files.gd")
 const Game := preload("game.gd")
+const LightPlace := preload("light_place.gd")
 const MadeModels := preload("models/made_models.gd")
 const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
@@ -193,6 +194,11 @@ func _areas_tab() -> Control:
 	var borrow := _button("Add Creature From Area...", _choose_creature)
 	borrow.tooltip_text = "Adds a creature of another area's, with its model and what it can do"
 	_area_part.add_child(borrow)
+	var light := _button("Add Light", func() -> void:
+		if current_area() != null:
+			add_light(current_area(), _ahead(current_area())))
+	light.tooltip_text = "Adds a place where the light is another than in the rest of the area"
+	_area_part.add_child(light)
 	_area_part.add_child(_counts)
 	_invincible.text = "Invincible"
 	_invincible.tooltip_text = "Creatures cannot hurt the player in Play Here"
@@ -330,6 +336,22 @@ func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(record)
 	return record
+
+
+## Adds a place with a light of its own, with undo
+func add_light(area: Area, at: Vector3) -> LightPlace:
+	var place := LightPlace.new()
+	place.name = "Light"
+	place.position = at
+	undo.create_action("Add Light", UndoRedo.MERGE_DISABLE, area)
+	undo.add_do_method(area, "add_child", place, true)
+	undo.add_do_property(place, "owner", area)
+	undo.add_do_reference(place)
+	undo.add_undo_method(area, "remove_child", place)
+	undo.commit_action()
+	EditorInterface.get_selection().clear()
+	EditorInterface.get_selection().add_node(place)
+	return place
 
 
 ## Adds a new item or magic to the shared kinds' scene, a copy of one there, with undo

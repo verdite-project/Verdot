@@ -601,6 +601,13 @@ func _own_area(dock: Dock) -> void:
 	var of_the_disc := AreaChanges.scene_of(17, {})
 	_check("  its settings are in the Inspector, and none in an area of the disc's", _has_setting(area, "map_file")
 			and not _has_setting(of_the_disc, "map_file") and _has_setting(of_the_disc, "events_off") and not _has_setting(area, "events_off"))
+	of_the_disc.brightness = 0.5
+	of_the_disc.sight = 2.0
+	var lit := AreaChanges.of_scene(of_the_disc, PackedStringArray())
+	_check("  one of the disc's can be lit otherwise", lit == {"format": 1, "area": 17, "lighting": {"light_percent": [50, 50, 50], "sight_percent": 200}})
+	of_the_disc.free()
+	of_the_disc = AreaChanges.scene_of(17, lit)
+	_check("  and is again when it is opened", is_equal_approx(of_the_disc.brightness, 0.5) and is_equal_approx(of_the_disc.sight, 2.0))
 	of_the_disc.free()
 	area.title = "MADE UP HALL"
 	var picture := Image.create_empty(300, 200, false, Image.FORMAT_RGB8)
@@ -611,6 +618,9 @@ func _own_area(dock: Dock) -> void:
 	area.brightness = 2.0
 	area.sight = 0.5
 	var floor := start.position
+	var lamp := dock.add_light(area, floor + Vector3(3, 1, 0))
+	lamp.reach = 2.5
+	lamp.light_colour = Color(1.0, 0.5, 0.0)
 	var chest := dock.add_record(area, _choice(dock, "Object: Object 0"), floor + Vector3(1, 0, -3))
 	var sword := dock.add_record(area, _choice(dock, "Item: SHORT SWORD (0)"), floor + Vector3(-1, 0, -3))
 	var guardian := dock.add_creature_from(area, 1, 10, floor + Vector3(4, 0, -4.5))
@@ -630,7 +640,9 @@ func _own_area(dock: Dock) -> void:
 	_check("  as the mod has it", json.added.objects[1].leads_to.area == 17.0)
 	_check("  and all is in the mod", json.new_area.map_file == MAP and json.new_area.name == "MADE UP HALL" and not json.has("area") and json.added.objects[0].type == 0.0
 			and json.added.creatures[0].size() == 3 and json.added.items[0].item == 0.0 and json.added.creatures[0].type is String)
-	_check("  its light", json.new_area.light_percent == [200.0, 50.0, 50.0] and json.new_area.sight_percent == 50.0)
+	_check("  its light", json.new_area.light_percent == [200.0, 50.0, 50.0] and json.new_area.sight_percent == 50.0
+			and json.lighting == {"places": [{"position": Space.position_to_game(floor + Vector3(3, 1, 0)).map(func(part: int) -> float: return part),
+				"reach": 2500.0, "fade": 4000.0, "light_percent": [100.0, 50.0, 0.0]}]})
 	var title := FileAccess.get_file_as_bytes(ModFiles.area_folder(key) + "/title.bin")
 	_check("  its title picture, black but for the middle", title.size() == 0x8000 + 128 + 16 and title.decode_u16(0) == 560 and title[64] == title[65]
 			and title[64 + 128 * 128 + 64] != title[64]) # (a last row and the end after the first 32 KB)

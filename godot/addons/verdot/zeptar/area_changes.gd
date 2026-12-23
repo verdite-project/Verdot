@@ -25,6 +25,7 @@ static func scene_of(id: Variant, changes: Dictionary) -> Area:
 	root.name = "Items and Kinds" if area == AreaData.SHARED else root.key.capitalize() if root.key != "" else "Area %03d" % area
 	if changes.has("new_area"):
 		root.take_own(changes)
+	root.take_lighting(changes.get("lighting", {}))
 	for part: String in changes.get("events_off", []):
 		root.events_off |= 1 << Area.EVENTS.find(part) if Area.EVENTS.has(part) else 0
 	if area == AreaData.SHARED:
@@ -87,7 +88,7 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		out["new_area"] = root.own_settings()
 		if root.title != "" and root.key == "":
 			names["areas"] = {str(root.number): root.title}
-	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
+	for part: Array in [["lighting", root.lighting() if root.number != AreaData.SHARED else {}], ["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
 	for list: String in added:

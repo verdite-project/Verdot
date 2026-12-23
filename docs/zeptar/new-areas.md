@@ -10,7 +10,8 @@ A mod can add up to 152 areas to the game, each with a map you make in Blender o
    game's a new kind of your mod's: change its name, strength and looks in Items and Kinds, and put it in any area.
 5. Select the area's root node to change what players see it called (Title), its light, sounds and music in the Inspector. Light Colour, Brightness and
    Sight change the light you chose; Title File is a square picture on black that shows as the player comes in, in 16 colours.
-6. Save, then press **Play Here**.
+6. **Add Light** adds a place with a light of its own: a room or a passage, lit so while the player is in it. It works in the game's areas too.
+7. Save, then press **Play Here**.
 
 When you change the `.glb` file, save the area again: the map is made again from it.
 

@@ -12,7 +12,7 @@ const StoryTeller := preload("story_teller.gd")
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED, BUTTON_PRESSED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED, BUTTON_PRESSED, SHOT_FIRED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -34,6 +34,7 @@ var _kept := {} # saves of mods that are not here now, written again as they wer
 var _waits: Array[Wait] = []
 var _asked := {} # page -> the Asked waiting for its answer
 var _button: Asked # the one waiting for a button; null
+var _shots: Array[ZeptarShot] = [] # those in flight, of magic with a behaviour
 var _placed := [] # the sounds with a place, while they are heard
 var _errors := {} # script -> errors so far
 var _running: ZeptarBehavior # the one being called, for the errors' logger
@@ -132,6 +133,7 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 		KEY_PRESSED: _key_pressed(a)
 		CREATURE_USED: answer = _creature_used(a, b)
 		BUTTON_PRESSED: _button_pressed(a)
+		SHOT_FIRED: _shot_fired(a, b)
 		PAGE_ANSWERED:
 			if _asked.has(a): # (else a plugin's, or of scripts loaded again since)
 				var asked: Asked = _asked[a]
@@ -228,6 +230,7 @@ func _button_pressed(button: int) -> void:
 func _drop_behaviours() -> void:
 	_waits.clear()
 	_asked.clear()
+	_shots.clear()
 	_button = null
 	_of_mod.clear()
 	_of_item.clear()
@@ -355,6 +358,9 @@ func _frame(seconds: float) -> void:
 	_tell(_of_mod, "on_frame", [seconds])
 	_tell(_of_item.values(), "on_frame", [seconds])
 	_tell(_of_magic.values(), "on_frame", [seconds])
+	_shots = _shots.filter(func(shot: ZeptarShot) -> bool: return shot.is_flying())
+	for shot: ZeptarShot in _shots.duplicate(): # (one may split in it)
+		_tell(_one(_of_magic, shot.magic), "on_flight", [shot, seconds])
 	for number: int in _of_object:
 		if number / ZeptarObject.PLACES == _area:
 			_tell([_of_object[number]], "on_frame", [seconds])
@@ -394,6 +400,19 @@ func _magic_cast(magic: int, cost: int) -> int:
 	_tell(_one(_of_magic, magic), "on_cast", [cast])
 	_tell(_of_mod, "on_magic_cast", [cast])
 	return cast.cost
+
+
+func _shot_fired(handle: int, magic: int) -> void:
+	var shot := ZeptarShot.new(handle, magic)
+	follow_shot(shot)
+	_tell(_one(_of_magic, magic), "on_shot", [shot])
+	_tell(_of_mod, "on_magic_shot", [shot])
+
+
+## Its magic's behaviour is told of its flight (none has one: nothing)
+func follow_shot(shot: ZeptarShot) -> void:
+	if _of_magic.has(shot.magic):
+		_shots.append(shot)
 
 
 func _player_hurt(damage: int) -> int:

@@ -49,6 +49,11 @@ func on_magic_cast(_cast: ZeptarCast) -> void:
 	pass
 
 
+## A shot of any of the player's magic, or of a bow, left the hand
+func on_magic_shot(_shot: ZeptarShot) -> void:
+	pass
+
+
 ## The player used a door, a sign, or any other object
 func on_object_used(_object: ZeptarObject) -> void:
 	pass

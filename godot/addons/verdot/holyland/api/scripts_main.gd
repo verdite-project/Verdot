@@ -6,6 +6,7 @@ extends SceneTree
 const StoryFile := preload("../../story/story_file.gd")
 const StoryTeller := preload("story_teller.gd")
 
+const BUTTONS: Array[String] = ["up", "down", "left", "right", "accept", "back"] # (as the game numbers them)
 const ERRORS_OFF := 5 # (PORT_VERDOT_ERRORS_OFF)
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log (PORT_VERDOT_SLOW_MS)
 
@@ -32,12 +33,17 @@ var _kept := {} # saves of mods that are not here now, written again as they wer
 var _waits: Array[Wait] = []
 var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
 var _talking := false # it has it
+var _button: Asked # the one waiting for a button; null
 var _placed := [] # the sounds with a place, while they are heard
 var _errors := {} # behaviour -> errors so far
 var _running: HolylandBehavior # the one being called, for the errors' logger
 var _failures: Array = [] # [where, the behaviour running then], from the logger, to be counted after the call
 var _slow_said_usec := -60_000_000
 var _errors_logger: Errors
+
+
+class Asked:
+	signal answered(button: int)
 
 
 class Wait:
@@ -104,6 +110,7 @@ func stop() -> void:
 	_errors_logger = null
 	_waits.clear()
 	_talks.clear()
+	_button = null
 	_behaviours.clear()
 	_of_item.clear()
 	_of_magic.clear()
@@ -151,6 +158,7 @@ func event(what: int, a := 0, b := 0, c := 0, d := 0) -> Variant:
 		20: _tell(_mod_behaviours(), "on_item_picked_up", [_name_of(a)])
 		21: _talk_answered(a)
 		22: _enemy_died(a)
+		23: _button_pressed(a)
 	_count_failures()
 	_say_if_slow(Time.get_ticks_usec() - started)
 	return answer
@@ -239,6 +247,21 @@ func _open_talk() -> void:
 		_talks.pop_front().answered.emit(-1)
 
 
+## The player's next button while the game stands still (HolylandGame.next_button); "" when it cannot, or another waits for one
+func next_button() -> String:
+	if _button != null or host.call("hold_for_button") != true:
+		return ""
+	_button = Asked.new()
+	return BUTTONS[await _button.answered]
+
+
+func _button_pressed(button: int) -> void:
+	var asked := _button
+	_button = null # (first: a menu asks for the next one at once)
+	if asked != null: # (else its scripts are gone: loaded again since)
+		asked.answered.emit(button)
+
+
 func _talk_answered(choice: int) -> void:
 	if not _talking: # (its scripts are gone: loaded again since)
 		return
@@ -249,6 +272,7 @@ func _talk_answered(choice: int) -> void:
 # One in the box stays there until the player closes it, and nobody hears its answer
 func _forget_talks() -> void:
 	_talks.clear()
+	_button = null
 	_talking = false
 
 

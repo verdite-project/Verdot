@@ -23,6 +23,15 @@ func choose(title: String, words: String, choices: PackedStringArray = []) -> in
 	return await scripts.answer_of(page)
 
 
+## Holds the game still until the player presses a button, and says which: "up", "down", "left", "right", "accept" or "back". For a menu of
+## the mod's own, made of show_picture and show_text: a loop that asks again and again holds the game all the while, and lets it go on when
+## it asks no more. "" when the player is not in play or another menu asks: the loop has to end then. A save loaded meanwhile: it never
+## comes back.
+func next_button() -> String:
+	var scripts := GameLink.scripts()
+	return "" if scripts == null else await scripts.next_button()
+
+
 ## A line in the game's log
 func log(text: String) -> void:
 	GameLink.ask("log", [text])

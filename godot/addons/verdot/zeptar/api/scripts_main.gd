@@ -6,12 +6,13 @@ extends SceneTree
 const ERRORS_OFF := 5
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log
 const NO_AREA := -1
+const BUTTONS: Array[String] = ["up", "down", "left", "right", "accept", "back"] # (as the game numbers them)
 const StoryFile := preload("../../story/story_file.gd")
 const StoryTeller := preload("story_teller.gd")
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED, BUTTON_PRESSED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -32,6 +33,7 @@ var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
 var _asked := {} # page -> the Asked waiting for its answer
+var _button: Asked # the one waiting for a button; null
 var _placed := [] # the sounds with a place, while they are heard
 var _errors := {} # script -> errors so far
 var _running: ZeptarBehavior # the one being called, for the errors' logger
@@ -129,6 +131,7 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 			_tell(_of_mod, "on_object_used", [ZeptarObject.new(a)])
 		KEY_PRESSED: _key_pressed(a)
 		CREATURE_USED: answer = _creature_used(a, b)
+		BUTTON_PRESSED: _button_pressed(a)
 		PAGE_ANSWERED:
 			if _asked.has(a): # (else a plugin's, or of scripts loaded again since)
 				var asked: Asked = _asked[a]
@@ -152,6 +155,7 @@ func save_json() -> String:
 func load_json(text: String) -> void:
 	_waits.clear()
 	_asked.clear()
+	_button = null
 	_of_creature.clear()
 	_in_play.clear()
 	_area = NO_AREA
@@ -204,11 +208,27 @@ func answer_of(page: int) -> Signal:
 	return _asked[page].answered
 
 
+## The player's next button while the game stands still (ZeptarGame.next_button); "" when it cannot, or another waits for one
+func next_button() -> String:
+	if _button != null or host.call("hold_for_button") != true:
+		return ""
+	_button = Asked.new()
+	return BUTTONS[await _button.answered]
+
+
+func _button_pressed(button: int) -> void:
+	var asked := _button
+	_button = null # (first: a menu asks for the next one at once)
+	if asked != null: # (else its scripts are gone: loaded again since)
+		asked.answered.emit(button)
+
+
 # ---- The behaviours ----
 
 func _drop_behaviours() -> void:
 	_waits.clear()
 	_asked.clear()
+	_button = null
 	_of_mod.clear()
 	_of_item.clear()
 	_of_magic.clear()

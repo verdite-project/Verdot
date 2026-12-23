@@ -42,6 +42,7 @@ func _run() -> void:
 	await _changed(dock)
 	await _shared(dock)
 	await _new_items(dock)
+	await _new_magic(dock)
 	await _borrowed(dock)
 	await _scripts(dock)
 	_options(dock)
@@ -247,7 +248,7 @@ func _new_items(dock: Dock) -> void:
 	await _frames(5)
 	var shared := dock.current_area()
 	_check("a new item is offered with the kinds of item", dock._new_item.visible)
-	var hammer := dock.add_item(shared, _find(shared, "item_types", 3))
+	var hammer := dock.add_kind(shared, _find(shared, "item_types", 3))
 	_check("  it begins as the one selected, under a name of its own", hammer.key != "" and hammer.index == -1 and hammer.copy_of == 3
 			and hammer.get("weight") == _find(shared, "item_types", 3).get("weight") and hammer.get_parent().name == "Items")
 	hammer.set("name_in_files", "Not This")
@@ -304,6 +305,51 @@ func _new_items(dock: Dock) -> void:
 			and map.changed.creatures.values().any(func(one: Dictionary) -> bool: return one.has("drop_items") and one.drop_items[0] is String))
 	maid.set("drop_items", maid.disc_values().drop_items)
 	lying.free()
+	EditorInterface.save_scene()
+
+
+# Magic of the mod's own, and a ring that gives it beside the disc's
+func _new_magic(dock: Dock) -> void:
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	var shared := dock.current_area()
+	_check("new magic is offered with the kinds of item", dock._new_magic.visible)
+	var frost := dock.add_kind(shared, _find(shared, "magic", 3))
+	_check("  it begins as the one selected", frost.key != "" and frost.copy_of == 3 and frost.get_parent().name == "Magic"
+			and frost.get("mp_cost") == _find(shared, "magic", 3).get("mp_cost") and _shows(frost, "starts_from") and _shows(frost, "script_file") and not _shows(frost, "colour"))
+	frost.set("name_in_files", "frost")
+	frost.set("magic_name", "Frost")
+	frost.set("magic_description", "Cold.")
+	frost.set("mp_cost", 5)
+	frost.set("one_colour", true)
+	_check("  its colour is asked for when it has one", _shows(frost, "colour") and frost.get("colour") == Color.WHITE)
+	frost.set("colour", Color8(0x40, 0xC0, 0xFF))
+	var unused := dock.add_kind(shared, _find(shared, "magic", 2))
+	_check("  one that starts from magic with no name starts from the first", unused.copy_of == 0)
+	unused.set("name_in_files", "spark")
+	var ring := _find(shared, "item_types", 197)
+	var bits: int = ring.get("gives_magic")
+	ring.set("gives_new_magic", [0])
+	ring.set("gives_new_magic", ring.get("gives_new_magic") + [0])
+	_check("  a ring gives both, beside the disc's", ring.spells.slice(-2) == ["frost", "spark"] and ring.get("gives_magic") == bits)
+	ring.set("gives_magic", 1 << 3)
+	_check("  which can change without them", ring.spells == [3, "frost", "spark"])
+	EditorInterface.save_scene()
+	await _frames(2)
+	var json := AreaChanges.read(ModFiles.folder() + "/shared.json")
+	_check("  all is saved", json.new.get("magic") == {"frost": {"copy_of": 3.0, "name": "Frost", "description": "Cold.", "mp_cost": 5.0, "tint": "#40c0ff"},
+			"spark": {"copy_of": 0.0}} and json.changed.item_types.get("197") == {"spells": [3.0, "frost", "spark"]})
+	json.new.magic["rime"] = {"copy_of": "frost", "mp_cost": 1.0}
+	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, json)
+	var rime := again.records().filter(func(record: Record) -> bool: return record.key == "rime")[0] as Record
+	_check("  and read again", rime.copy_of == 3 and rime.values == {"mp_cost": 1.0} and rime.tint == "#40c0ff"
+			and rime.texts == {"magic": "Frost", "magic_descriptions": "Cold."} and _find(again, "item_types", 197).spells == [3, "frost", "spark"])
+	again.free()
+	ring.set("gives_new_magic", [])
+	ring.set("gives_magic", bits)
+	_check("  a ring as it was says nothing", ring.spells == [-1])
+	frost.free()
+	unused.free()
 	EditorInterface.save_scene()
 
 

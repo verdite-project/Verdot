@@ -105,6 +105,8 @@ static func _files_and_spells(record: Record) -> Dictionary:
 			out[file] = record.get(file)
 	if record.spells != [Record.ADDED]:
 		out["spells"] = record.spells
+	if record.tint != "":
+		out["tint"] = record.tint
 	return out
 
 
@@ -114,7 +116,7 @@ static func _new_kind(record: Record, difference: Dictionary) -> Dictionary:
 	if record.from_area != Record.ADDED:
 		out["from_area"] = record.from_area
 	for text: String in record.texts:
-		out["description" if text == "descriptions" else "name"] = record.texts[text]
+		out["description" if text.ends_with("descriptions") else "name"] = record.texts[text]
 	return out.merged(difference).merged(_files_and_spells(record))
 
 
@@ -265,7 +267,7 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 		record.from_area = int(given.get("from_area", Record.ADDED))
 		if ["item_types", "magic"].has(list):
 			for text: String in Record.TEXTS:
-				if (text == "magic") == (list == "magic") and changes.get("names", {}).get(text, {}).has(str(index)):
+				if text.begins_with("magic") == (list == "magic") and changes.get("names", {}).get(text, {}).has(str(index)):
 					record.texts[text] = changes.names[text][str(index)]
 		record.take(data, given)
 		_put(record, folder)
@@ -276,9 +278,9 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 			var record := Record.new()
 			record.set_up_new_kind(source, list, key, kinds[key].copy_of)
 			if kinds[key].has("name"):
-				record.texts["items" if list == NewKinds.ITEMS else "new_creature"] = kinds[key].name
+				record.texts[{NewKinds.ITEMS: "items", NewKinds.CREATURES: "new_creature", NewKinds.MAGIC: "magic"}[list]] = kinds[key].name
 			if kinds[key].has("description"):
-				record.texts["descriptions"] = kinds[key].description
+				record.texts["magic_descriptions" if list == NewKinds.MAGIC else "descriptions"] = kinds[key].description
 			record.take(source, kinds[key])
 			_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):

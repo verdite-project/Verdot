@@ -62,9 +62,20 @@ func item_key(item: int) -> String:
 	return GameLink.text("item_key", [item])
 
 
-## One of the player's magics' name (0 to 17)
-func magic_name(magic: int) -> String:
+## What the menus call one of the player's magics: 0 to 17, or a mod's by number or name, "my-mod/frost"
+func magic_name(magic: Variant) -> String:
 	return GameLink.text("magic_name", [magic])
+
+
+## The number at this start of a magic a mod adds ("my-mod/frost"), -1 when there is none
+func magic_number(name: String) -> int:
+	var answer: Variant = GameLink.ask("magic_number", [name])
+	return answer if answer is int else -1
+
+
+## "my-mod/frost" of a magic a mod adds, "" of the disc's own
+func magic_key(magic: int) -> String:
+	return GameLink.text("magic_key", [magic])
 
 
 func attribute_name(which: ZeptarPlayer.Attribute) -> String:

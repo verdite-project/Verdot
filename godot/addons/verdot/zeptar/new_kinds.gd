@@ -1,5 +1,5 @@
-## The kinds of item and of creature the mod adds to the game's ("new" in its shared.json: Zeptar's docs/MODS.md, "New items"
-## and "New kinds of creature"). They have names, not numbers; the Inspector's choices need numbers, so there each name has
+## The items, magic and kinds of creature the mod adds to the game's ("new" in its shared.json: Zeptar's docs/MODS.md, "New items",
+## "New magic" and "New kinds of creature"). They have names, not numbers; the Inspector's choices need numbers, so there each name has
 ## one of its own, which is in no file.
 @tool
 extends RefCounted
@@ -7,7 +7,8 @@ extends RefCounted
 const FIRST := 0x100000 # (the game's own numbers end before it)
 const ITEMS := "item_types"
 const CREATURES := "creature_types"
-const FOLDERS := {ITEMS: "items/", CREATURES: "creatures/"} # in the mod, for what is a kind's own
+const MAGIC := "magic"
+const FOLDERS := {ITEMS: "items/", CREATURES: "creatures/", MAGIC: "magic/"} # in the mod, for what is a kind's own
 const PICTURES: Array[String] = ["icon.tim", "icon_wide.tim", "icon_small.tim", "icon_large.tim"] # as icon_file.gd's SIZES
 
 
@@ -39,7 +40,7 @@ static func written_out(changes: Dictionary, list: String) -> Dictionary:
 				continue
 			record = out[like].merged(record, true)
 			like = out[like].copy_of
-		if list == ITEMS or record.has("from_area"): # (a creature's kind is some area's)
+		if list != CREATURES or record.has("from_area"): # (a creature's kind is some area's)
 			out[key] = record.merged({"copy_of": int(like)}, true)
 	return out
 

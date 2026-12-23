@@ -3,7 +3,7 @@
 class_name ZeptarMagicBehavior
 extends ZeptarBehavior
 
-## Its number, 0 to 17
+## Its number: 0 to 17, or one a mod adds (game.magic_key says its name)
 var magic := 0
 
 

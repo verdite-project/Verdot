@@ -40,6 +40,13 @@ var position: Vector3:
 var heading: float:
 	get:
 		return GameLink.degrees_of(GameLink.number("player_heading"), false)
+## The magic in the right and in the left hand, -1 none
+var right_magic: int:
+	get:
+		return GameLink.number("magic_in_hand", [0])
+var left_magic: int:
+	get:
+		return GameLink.number("magic_in_hand", [1])
 
 
 func heal(amount: int) -> void:

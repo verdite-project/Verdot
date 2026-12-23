@@ -13,8 +13,10 @@ const ADDED := -1
 const MODEL_FIELDS := {"item_types": "model", "creature_types": "vram_tag_count"}
 const DRAWN: Array[String] = ["item_types", "object_types", "creature_types"]     # can be drawn with a glTF file
 const STARTING: Array[String] = ["item_types", "object_types"] # can start as a copy of another
+const COPIED: Array[String] = ["item_types", "magic"] # a copy of one of the game's is a new one of the mod's
 ## Shown in the Inspector, by what the mod's names call them
-const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name", "new_creature": "creature_name"}
+const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name",
+		"magic_descriptions": "magic_description", "new_creature": "creature_name"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
 const LeadsTo := preload("leads_to.gd")
 const ModFiles := preload("mod_files.gd")
@@ -31,13 +33,14 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
 @export_storage var id := "" ## (a thing the mod adds) what the players' saves and the mod's scripts know it by
-@export_storage var key := "" ## (a kind of item or creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
-@export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" -> what the mod calls it
+@export_storage var key := "" ## (an item, magic or kind of creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
+@export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" or "magic_descriptions" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
 @export_storage var held_file := "" ## (an item's kind) the glTF file it is in the player's hand; "" the game's own model
 @export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
-@export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number; [ADDED]: the disc's
+@export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number, or name for the mod's; [ADDED]: the disc's
+@export_storage var tint := "" ## (magic of the mod's own) the one colour its pictures are shades of, "#40c0ff"; "" as the magic it starts from
 @export_storage var leads_to := {} ## (an object that is a warp) "leads_to" as in the mod's file; {}: where its params say
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
@@ -87,7 +90,8 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	icon_file = changes.get("icon_file", icon_file)
 	leads_to = changes.get("leads_to", leads_to)
 	if changes.has("spells"):
-		spells = changes.spells.map(func(magic: float) -> int: return int(magic))
+		spells = changes.spells.map(_number_or_name)
+	tint = changes.get("tint", tint)
 
 
 ## The record as the disc has it; an added one's original. {} when the area cannot be read.
@@ -118,7 +122,7 @@ func _like() -> int:
 	return copy_of if key != "" else index
 
 
-## The magics a ring gives, by number
+## The magics a ring gives, by number, or name for the mod's
 func all_spells() -> Array:
 	return _data().spells(_like()) if spells == [ADDED] else spells
 
@@ -179,7 +183,7 @@ func _enter_tree() -> void:
 
 # A duplicated node has its original's number. The one that comes later among the nodes is the copy.
 func _tell_copies_apart() -> void:
-	if (list == "item_types" or key != "") and _area() != null:
+	if (COPIED.has(list) or key != "") and _area() != null:
 		_name_the_copy()
 	if _area() == null or not can_move():
 		return
@@ -200,7 +204,7 @@ static func _new_id() -> String:
 	return "%08x" % randi()
 
 
-# A copy of an item's node is a new item that starts from the same one
+# A copy of an item's or a magic's node is a new one that starts from the same
 func _name_the_copy() -> void:
 	var others: Array = _area().records().filter(func(other: Node3D) -> bool: return other != self and other.list == list)
 	var is_copy := others.any(func(other: Node3D) -> bool: return other.key == key if key != "" else other.key == "" and other.index == index)
@@ -209,6 +213,8 @@ func _name_the_copy() -> void:
 	var called := title()
 	if key == "":
 		copy_of = index if copy_of == ADDED else copy_of
+		if list == NewKinds.MAGIC and not _data().named("magic").has(copy_of):
+			copy_of = _data().named("magic")[0] # (the game has no other that the player could cast)
 		index = ADDED
 	key = NewKinds.key_for(called, others.map(func(other: Node3D) -> String: return other.key))
 	for field: String in ["model", "icon"]: # (those are the game's own numbers: a new item's files are found by its name)
@@ -296,10 +302,18 @@ func _get_property_list() -> Array[Dictionary]:
 		out.append({"name": "gives_magic", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FLAGS,
 				"hint_string": ",".join(data.named("magic").map(func(magic: int) -> String:
 						return "%s:%d" % [SharedKinds.magic_name(data, magic), 1 << magic]))})
+	if list == "item_types" and data.is_ring(_like()) and not _own_magic().is_empty():
+		out.append({"name": "gives_new_magic", "type": TYPE_ARRAY, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_TYPE_STRING,
+				"hint_string": "%d/%d:%s" % [TYPE_INT, PROPERTY_HINT_ENUM, ",".join(_own_magic().map(func(called: String) -> String:
+						return _new_choice(_own_magic_title(called), called)))]})
+	if list == NewKinds.MAGIC and key != "":
+		out.append({"name": "one_colour", "type": TYPE_BOOL, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED})
+		if tint != "":
+			out.append({"name": "colour", "type": TYPE_COLOR, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_COLOR_NO_ALPHA})
 	for text in _texts():
 		out.append({"name": TEXTS[text], "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR,
-				"hint": PROPERTY_HINT_MULTILINE_TEXT if text == "descriptions" else PROPERTY_HINT_NONE})
-	if STARTING.has(list):
+				"hint": PROPERTY_HINT_MULTILINE_TEXT if text.ends_with("descriptions") else PROPERTY_HINT_NONE})
+	if _can_start_from_another():
 		out.append({"name": "starts_from", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_ENUM,
 				"hint_string": "%s%s" % ["Itself:%d," % ADDED if key == "" else "", ",".join(_kinds_to_start_from(data).map(func(number: int) -> String:
 						return _choice(data.name_of(list, {}, number), number)))]})
@@ -311,14 +325,28 @@ func _get_property_list() -> Array[Dictionary]:
 	return out
 
 
+func _can_start_from_another() -> bool:
+	return STARTING.has(list) or (list == NewKinds.MAGIC and key != "")
+
+
 func _kinds_to_start_from(data: AreaData) -> Array:
-	return data.named("items") if list == "item_types" else range(data.count(list))
+	return data.named("items") if list == NewKinds.ITEMS else data.named("magic") if list == "magic" else range(data.count(list))
+
+
+# The names of the new magics here (in the scene: also those not saved yet), and what players call one
+func _own_magic() -> Array:
+	return _area().records().filter(func(other: Node3D) -> bool: return other.list == NewKinds.MAGIC and other.key != "").map(
+			func(other: Node3D) -> String: return other.key)
+
+
+func _own_magic_title(called: String) -> String:
+	return _area().records().filter(func(other: Node3D) -> bool: return other.list == NewKinds.MAGIC and other.key == called)[0].title()
 
 
 # Which of TEXTS it has
 func _texts() -> Array:
 	if list == "magic":
-		return ["magic"] if _data().named("magic").has(index) else []
+		return ["magic", "magic_descriptions"] if key != "" else ["magic"] if _data().named("magic").has(index) else []
 	if list == NewKinds.CREATURES and key != "":
 		return ["new_creature"]
 	if list != "item_types":
@@ -327,7 +355,7 @@ func _texts() -> Array:
 
 
 func _disc_text(text: String) -> String:
-	return "" if text == "descriptions" else _data().name_of(list, disc_values(), _like())
+	return "" if text.ends_with("descriptions") else _data().name_of(list, disc_values(), _like())
 
 
 func _can_have_script() -> bool:
@@ -340,7 +368,7 @@ func _is_warp() -> bool:
 
 # The magics a ring gives, a bit each
 static func _bits(magics: Array) -> int:
-	return magics.reduce(func(bits: int, magic: int) -> int: return bits | 1 << magic, 0)
+	return magics.reduce(func(bits: int, magic: Variant) -> int: return bits if magic is String else bits | 1 << magic, 0)
 
 
 static func _choice(title_of: String, number: int) -> String:
@@ -408,10 +436,16 @@ func _get(property: StringName) -> Variant:
 		return icon_file
 	if property == &"held_with" and list == "item_types":
 		return held_file
-	if property == &"starts_from" and STARTING.has(list):
+	if property == &"starts_from" and _can_start_from_another():
 		return copy_of
 	if property == &"gives_magic" and data.is_ring(_like()):
 		return _bits(all_spells())
+	if property == &"gives_new_magic" and data.is_ring(_like()):
+		return all_spells().filter(func(magic: Variant) -> bool: return magic is String).map(NewKinds.to_choice)
+	if property == &"one_colour" and list == NewKinds.MAGIC:
+		return tint != ""
+	if property == &"colour" and list == NewKinds.MAGIC:
+		return Color.from_string(tint, Color.WHITE)
 	if property in LeadsTo.ALL and _is_warp():
 		return LeadsTo.shown(leads_to, property)
 	var text: Variant = TEXTS.find_key(String(property))
@@ -441,13 +475,23 @@ func _set(property: StringName, value: Variant) -> bool:
 		return true
 	if property == &"gives_magic" and list == "item_types" and _data() != null:
 		var magics := range(PLAYERS_MAGIC).filter(func(magic: int) -> bool: return int(value) & 1 << magic)
-		spells = [ADDED] if magics == _data().spells(_like()) else magics
+		_give_magic(magics + all_spells().filter(func(magic: Variant) -> bool: return magic is String))
+		return true
+	if property == &"gives_new_magic" and list == "item_types" and _data() != null:
+		_give_magic(all_spells().filter(func(magic: Variant) -> bool: return not magic is String) + _names_chosen(value))
+		return true
+	if property == &"one_colour" and list == NewKinds.MAGIC:
+		tint = "" if not value else tint if tint != "" else "#ffffff"
+		notify_property_list_changed()
+		return true
+	if property == &"colour" and list == NewKinds.MAGIC:
+		tint = "#" + (value as Color).to_html(false)
 		return true
 	if property in LeadsTo.ALL and _data() != null and _is_warp():
 		leads_to = LeadsTo.changed(leads_to, property, value)
 		notify_property_list_changed()
 		return true
-	if property == &"starts_from" and STARTING.has(list):
+	if property == &"starts_from" and _can_start_from_another():
 		copy_of = value
 		values = {} # (what was changed was of the one before)
 		_draw_with(model_file)
@@ -482,6 +526,25 @@ func _set(property: StringName, value: Variant) -> bool:
 	return true
 
 
+func _give_magic(magics: Array) -> void:
+	spells = [ADDED] if magics == _data().spells(_like()) else magics
+
+
+# (a place just added in the Inspector has nothing chosen yet: the first the ring does not give)
+func _names_chosen(choices: Array) -> Array:
+	var out := []
+	var others := _own_magic()
+	for choice: Variant in choices:
+		var chosen: Variant = NewKinds.from_choice(choice, others + all_spells().filter(func(magic: Variant) -> bool: return magic is String)) \
+				if choice is int and choice != 0 else null
+		if not chosen is String:
+			var left := others.filter(func(one: String) -> bool: return not out.has(one) and not choices.has(NewKinds.to_choice(one)))
+			chosen = left[0] if not left.is_empty() else null
+		if chosen is String and not out.has(chosen):
+			out.append(chosen)
+	return out
+
+
 # An item's own model needs a number no other has; a creature's textures are one column of the game's video memory
 func _draw_with(file: String) -> void:
 	model_file = file
@@ -509,7 +572,7 @@ func _set_number(field: String, number: int) -> void:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description", &"magic_name", &"creature_name", &"gives_magic"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description", &"magic_name", &"creature_name", &"gives_magic", &"magic_description", &"gives_new_magic"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
@@ -521,7 +584,9 @@ func _property_get_revert(property: StringName) -> Variant:
 		return _disc_text(TEXTS.find_key(String(property)))
 	if property == &"gives_magic":
 		return _bits(_data().spells(_like()))
-	if property == &"item_description":
+	if property == &"gives_new_magic":
+		return []
+	if property in [&"item_description", &"magic_description"]:
 		return ""
 	return _whole(disc_values()[String(property)]) if _is_shown(property) else null
 

@@ -17,8 +17,8 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
 2. [ ] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
        64 -> 256 (PR #154; about 2 ms of a frame's 50 with all 256); [x] items lying in an area 28 -> 176 of the mods' beside
-       the disc's, objects 240 -> 1024 (PR #155); [x] new areas 10 -> 152 by name, linked by warps (`leads_to`), PR for
-       `feat/mod-areas`; [ ] new magic 0 -> 100 or more.
+       the disc's, objects 240 -> 1024 (PR #155); [x] new areas 10 -> 152 by name, linked by warps (`leads_to`), PR
+       #156; [x] new magic 0 -> 256 (PR for `feat/mod-magic`).
 3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, several lights an area,
        existing maps reshaped, creatures with a mind of their own.
 4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
@@ -63,12 +63,12 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
 - 255 (AREA_KEEP) is an "area" the game passes about: `AREA_IS_SHOP` must be true for it, as `>= 44` was.
 - In the editor `Area.id()` is a name or a number; every named one starts from one exported empty area (100).
 
-### Magic, the design
+### Magic, as built
 
 - A mod's magic has a number from 256 on in `viewer.equipment` (u16). `StEffect.kind`, `magic_ids` and `shot_magic` are bytes: they
-  keep the number of the disc's magic it is a copy of, and the port says by the hand (flag 0x20 of an effect) which it is.
-- Of its own: the definition (`effects.defs`), name, model, pictures and sounds (`magic/<name>/`), script. How it flies is its like's.
-- A ring's 32 bits cannot name it: the lists of rings and the menu's list of magic ask the port.
+  keep the number of the disc's magic it is a copy of; `game/st_magic.c` keeps which it is for each hand and each effect.
+- Of its own: definition, names, tint, model, pictures and sounds (`magic/<name>/`), script. How it flies is its like's.
+- A ring gives 12 at most, the status page's cells. In the editor its own model must still be made by hand.
 
 ## Decided by the owner (2026-12-22)
 

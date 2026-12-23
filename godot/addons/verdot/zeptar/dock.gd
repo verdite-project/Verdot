@@ -29,6 +29,7 @@ var _areas := ItemList.new()
 var _filter := LineEdit.new()
 var _area_part := VBoxContainer.new()
 var _new_item := Button.new() # (the shared kinds' part)
+var _new_magic := Button.new()
 var _walked := CheckBox.new()
 var _invincible := CheckBox.new()
 var _what := OptionButton.new()
@@ -70,6 +71,7 @@ func current_area() -> Area:
 func show_area(area: Area) -> void:
 	_area_part.visible = area != null and area.number != AreaData.SHARED and area.area_data().problem == ""
 	_new_item.visible = area != null and area.number == AreaData.SHARED and area.area_data().problem == ""
+	_new_magic.visible = _new_item.visible
 	_what.clear()
 	if _area_part.visible:
 		_walked.set_pressed_no_signal(area.show_walked)
@@ -158,8 +160,12 @@ func _areas_tab() -> Control:
 	tab.add_child(behaviour)
 	_new_item.text = "New Item"
 	_new_item.tooltip_text = "Adds an item to the game that starts as the selected one, or as the first"
-	_new_item.pressed.connect(func() -> void: add_item(current_area(), _selected_item(current_area())))
+	_new_item.pressed.connect(func() -> void: add_kind(current_area(), _selected_kind(current_area(), NewKinds.ITEMS)))
 	tab.add_child(_new_item)
+	_new_magic.text = "New Magic"
+	_new_magic.tooltip_text = "Adds magic to the game that starts as the selected one, or as the first. A ring says under Gives New Magic that it gives it."
+	_new_magic.pressed.connect(func() -> void: add_kind(current_area(), _selected_kind(current_area(), NewKinds.MAGIC)))
+	tab.add_child(_new_magic)
 	tab.add_child(_area_part)
 	_area_part.add_child(HSeparator.new())
 	_walked.text = "Show Collision"
@@ -314,27 +320,28 @@ func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
 	return record
 
 
-## Adds a new item to the shared kinds' scene, a copy of one there, with undo
-func add_item(area: Area, like: Record) -> Record:
+## Adds a new item or magic to the shared kinds' scene, a copy of one there, with undo
+func add_kind(area: Area, like: Record) -> Record:
 	var record := like.duplicate() as Record
-	undo.create_action("New Item", UndoRedo.MERGE_DISABLE, area)
-	undo.add_do_method(area.folder("item_types"), "add_child", record, true)
+	undo.create_action("New %s" % ("Item" if like.list == NewKinds.ITEMS else "Magic"), UndoRedo.MERGE_DISABLE, area)
+	undo.add_do_method(area.folder(like.list), "add_child", record, true)
 	undo.add_do_property(record, "owner", area)
 	undo.add_do_reference(record)
-	undo.add_undo_method(area.folder("item_types"), "remove_child", record)
+	undo.add_undo_method(area.folder(like.list), "remove_child", record)
 	undo.commit_action()
 	record.name = record.key
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(record)
-	say("%s is new. Its name, model, picture and what it does are in the Inspector." % record.title())
+	say("%s is new. Its name, %s and what it does are in the Inspector." % [record.title(),
+			"model, picture" if like.list == NewKinds.ITEMS else "cost, damage, colour"])
 	return record
 
 
-func _selected_item(area: Area) -> Record:
+func _selected_kind(area: Area, list: String) -> Record:
 	for node in EditorInterface.get_selection().get_selected_nodes():
-		if node is Record and node.list == NewKinds.ITEMS:
+		if node is Record and node.list == list:
 			return node
-	return area.records().filter(func(record: Record) -> bool: return record.list == NewKinds.ITEMS)[0]
+	return area.records().filter(func(record: Record) -> bool: return record.list == list)[0]
 
 
 ## Adds a creature of a kind another area has, which becomes a new kind of the mod's. Null, and said why, when it cannot be.

@@ -61,10 +61,10 @@ static func is_key(text: String) -> bool:
 
 
 ## "Moon Blade" -> "moon_blade"; another when it is taken
-static func key_for(title: String, taken: Array) -> String:
+static func key_for(title: String, taken: Array, otherwise := "kind") -> String:
 	var key := RegEx.create_from_string("[^a-z0-9]+").sub(title.to_lower(), "_", true).trim_prefix("_").trim_suffix("_")
 	if not is_key(key):
-		key = "kind"
+		key = otherwise
 	var out := key
 	var count := 2
 	while taken.has(out):

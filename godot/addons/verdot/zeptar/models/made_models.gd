@@ -15,6 +15,8 @@ const ICONS := "files/COM/ICON.T"
 const HELD := "held"
 const TitleFile := preload("../map_making/title_file.gd")
 const AREA_MEMBERS := 10
+const MAP_FILES: Array[String] = ["blocks.bin", "drawn.bin", "walked.bin", "pictures.bin"] # as map_file.gd's contents()
+const AREA_TITLE := "title.bin"
 const VERSION := 5 # of what is made from the files: a new one makes them all again
 
 
@@ -52,7 +54,9 @@ static func files() -> PackedStringArray:
 ## All that is made with a file: "files/COM/ITEM.T/0070.bin" -> itself and ".../0071.bin", its picture
 static func all_of(file: String) -> PackedStringArray:
 	if _is_of_a_kind(file) and file.ends_with(".tim"):
-		return PackedStringArray(NewKinds.PICTURES.map(func(picture: String) -> String: return file.get_base_dir().path_join(picture)))
+		return _beside(file, NewKinds.PICTURES)
+	if file.begins_with(ModFiles.AREAS + "/"):
+		return _beside(file, MAP_FILES) if file.get_file() == MAP_FILES[0] else PackedStringArray([file])
 	if file.begins_with(HELD) or _is_of_a_kind(file):
 		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
@@ -66,6 +70,10 @@ static func all_of(file: String) -> PackedStringArray:
 		after = IconFile.SIZES.keys()
 	return PackedStringArray(after.map(func(count: int) -> String:
 			return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + count]))
+
+
+static func _beside(file: String, names: Array[String]) -> PackedStringArray:
+	return PackedStringArray(names.map(func(name: String) -> String: return file.get_base_dir().path_join(name)))
 
 
 # Whether it is in a folder of a new kind's own
@@ -150,7 +158,18 @@ static func _wanted() -> Dictionary:
 			if types[type].has("model_file"):
 				out["files/CHR%d/M%02d.T/%04d.bin" % [area / 10, area, int(type) * CREATURE_MEMBERS]] = \
 						{"source": types[type].model_file, "read": _model_of(ModelFile.CREATURE)}
+	_want_own_areas(out)
 	return out
+
+
+# Those of the mod's areas with names
+static func _want_own_areas(out: Dictionary) -> void:
+	for key in ModFiles.own_areas():
+		var settings: Dictionary = _read(ModFiles.area_file(key)).get("new_area", {})
+		if settings.get("map_file", "") != "":
+			out["%s/%s/%s" % [ModFiles.AREAS, key, MAP_FILES[0]]] = {"source": settings.map_file, "read": MapFile.of}
+		if settings.get("title_file", "") != "":
+			out["%s/%s/%s" % [ModFiles.AREAS, key, AREA_TITLE]] = {"source": settings.title_file, "read": _title}
 
 
 static func _read(path: String) -> Dictionary:

@@ -7,6 +7,7 @@ const Space := preload("space.gd")
 const PosedMesh := preload("models/posed_mesh.gd")
 const CACHE := "res://.zeptar" # (Godot leaves a folder with a dot alone)
 const SHARED := -1                  # not an area: the kinds of item and object all areas share
+const NEW := 100                    # what every area of the mod's own with a name starts from: nothing
 const NOTHING := 0xFFFF        # an item's or a kind's number for none
 ## Worked out from where the node stands, so not in the Inspector
 const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation"]

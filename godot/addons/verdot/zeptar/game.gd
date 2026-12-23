@@ -62,12 +62,12 @@ static func forget_exports() -> void:
 	DirAccess.remove_absolute(AreaData.CACHE + "/areas.json")
 
 
-## Starts the game in an area at a place (the game's space) with the mods in a folder; the one it started before is
+## Starts the game in an area (its number, or "my-mod/name") at a place (the game's space) with the mods in a folder; the one it started before is
 ## closed. The mods are on, those with scripts too: they are the person's own. `more`: other options. False when it did not start.
-func play(area: int, eyes: Array, heading: int, mods: String, more: PackedStringArray = []) -> bool:
+func play(area: Variant, eyes: Array, heading: int, mods: String, more: PackedStringArray = []) -> bool:
 	stop()
 	var arguments := PackedStringArray(["--disc", path(DISC), "--mods", ProjectSettings.globalize_path(mods), "--start", "st",
-			"--skip-frontend", "--teleport-to", "%d:%d:%d:%d:%d" % [area, eyes[0], eyes[1], eyes[2], heading], "--watch-scripts"])
+			"--skip-frontend", "--teleport-to", "%s:%d:%d:%d:%d" % [area, eyes[0], eyes[1], eyes[2], heading], "--watch-scripts"])
 	arguments.append_array(more)
 	_turn_on(mods)
 	# settings like the person's own, but saves and the rest kept apart from theirs

@@ -17,8 +17,9 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
 2. [ ] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
        64 -> 256 (PR #154; about 2 ms of a frame's 50 with all 256); [x] items lying in an area 28 -> 176 of the mods' beside
-       the disc's, objects 240 -> 1024 (`feat/mod-objects`); [ ] new areas 10 -> 100 or more; [ ] new magic 0 -> 100 or more.
-3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, linked areas, several lights an area,
+       the disc's, objects 240 -> 1024 (PR #155); [x] new areas 10 -> 152 by name, linked by warps (`leads_to`), PR for
+       `feat/mod-areas`; [ ] new magic 0 -> 100 or more.
+3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, several lights an area,
        existing maps reshaped, creatures with a mind of their own.
 4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
        settings and keys; more than 31 new magics.
@@ -54,6 +55,20 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
   objects can go the same way: `PortThingKind` and the table of names in `kept_things.cpp` each get an entry.
 - In the editor a kind from another area is a new kind in `shared.json`, shown under Items and Kinds > Creatures.
 - Left: the creature book has no entries of their own for new kinds; only four kinds' sounds fit at a time.
+
+### Areas, as built
+
+- An area of a mod's has a name; the game gives it a number from 100 to 251 at each start (`port/mods/new_areas.hpp`). Its FDAT members
+  are `number * 10 + n`, past the disc's. Saves, the map's file and kept things say its name.
+- 255 (AREA_KEEP) is an "area" the game passes about: `AREA_IS_SHOP` must be true for it, as `>= 44` was.
+- In the editor `Area.id()` is a name or a number; every named one starts from one exported empty area (100).
+
+### Magic, the design
+
+- A mod's magic has a number from 256 on in `viewer.equipment` (u16). `StEffect.kind`, `magic_ids` and `shot_magic` are bytes: they
+  keep the number of the disc's magic it is a copy of, and the port says by the hand (flag 0x20 of an effect) which it is.
+- Of its own: the definition (`effects.defs`), name, model, pictures and sounds (`magic/<name>/`), script. How it flies is its like's.
+- A ring's 32 bits cannot name it: the lists of rings and the menu's list of magic ask the port.
 
 ## Decided by the owner (2026-12-22)
 

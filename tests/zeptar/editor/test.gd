@@ -502,11 +502,11 @@ func _own_area(dock: Dock) -> void:
 	_check("  whose water shows what is under it", words.any(func(at: int) -> bool: # (the third palette's faces)
 			return MapFile.of(MAP).drawn.decode_u16(at) == (480 + 2) << 6 and MapFile.of(MAP).drawn[at + 9] == SEE_THROUGH))
 	_check("  and is not a hole", _palette(MapFile.of(MAP).pictures, 482)[1] != 0)
-	var number := dock.new_area(MAP)
+	var key := dock.new_area(MAP)
 	await _frames(5)
 	var area := dock.current_area()
-	_check("  and an area with it", number == 7 and area.own and area.number == 7 and area._map != null)
-	_check("  in the dock's list", range(dock._areas.item_count).any(func(item: int) -> bool: return dock._areas.get_item_metadata(item) == 7))
+	_check("  and an area with it", key == "hall" and area.own and area.key == key and area._map != null)
+	_check("  in the dock's list", range(dock._areas.item_count).any(func(item: int) -> bool: return dock._areas.get_item_metadata(item) is String and dock._areas.get_item_metadata(item) == key))
 	var start := area.get_node("Start") as Marker3D
 	_check("  the player comes in on its floor", absf(area.distance_along(start.position + Vector3.UP, Vector3.DOWN) - 1.0) < 0.01)
 	var of_the_disc := AreaChanges.scene_of(17, {})
@@ -528,24 +528,33 @@ func _own_area(dock: Dock) -> void:
 	await _frames(3)
 	_check("  things are put in it", chest._visual is MeshInstance3D and sword._visual is MeshInstance3D and guardian.title() == "GUARDIAN"
 			and guardian._visual is MeshInstance3D)
+	var warp := dock.add_record(area, _choice(dock, "Object: Object 1"), floor + Vector3(0, 0, -4))
+	warp.set("leads_to_area", "17 Screeching Area")
+	warp.set("leads_to_place", Vector3(316.72, -262.144, -256.9))
+	warp.set("leads_to_heading", 90.0)
+	_check("  a warp leads on from it", warp.leads_to == {"area": 17, "position": [316720, 262144, 256900], "heading": 1024}
+			and warp.get("leads_to_area").begins_with("17 ") and warp.get("leads_to_heading") == 90.0
+			and _has_setting(warp, "leads_to_place") and not _has_setting(chest, "leads_to_area"))
 	EditorInterface.save_scene()
 	await _frames(2)
-	var json := AreaChanges.read(ModFiles.area_file(7))
-	_check("  and all is in the mod", json.new_area.map_file == MAP and json.names.areas == {"7": "MADE UP HALL"} and json.added.objects[0].type == 0.0
+	var json := AreaChanges.read(ModFiles.area_file(key))
+	_check("  as the mod has it", json.added.objects[1].leads_to.area == 17.0)
+	_check("  and all is in the mod", json.new_area.map_file == MAP and json.new_area.name == "MADE UP HALL" and not json.has("area") and json.added.objects[0].type == 0.0
 			and json.added.creatures[0].size() == 3 and json.added.items[0].item == 0.0 and json.added.creatures[0].type is String)
 	_check("  its light", json.new_area.light_percent == [200.0, 50.0, 50.0] and json.new_area.sight_percent == 50.0)
-	var title := FileAccess.get_file_as_bytes(ModFiles.folder() + "/files/COM/FDAT.T/0070.bin")
+	var title := FileAccess.get_file_as_bytes(ModFiles.area_folder(key) + "/title.bin")
 	_check("  its title picture, black but for the middle", title.size() == 0x8000 + 128 + 16 and title.decode_u16(0) == 560 and title[64] == title[65]
 			and title[64 + 128 * 128 + 64] != title[64]) # (a last row and the end after the first 32 KB)
-	_check("  with its map", [71, 74, 75, 76].all(func(member: int) -> bool:
-			return FileAccess.file_exists(ModFiles.folder() + "/files/COM/FDAT.T/%04d.bin" % member)))
-	var again := AreaChanges.scene_of(7, json)
+	_check("  with its map", ["blocks", "drawn", "walked", "pictures"].all(func(file: String) -> bool:
+			return FileAccess.file_exists("%s/%s.bin" % [ModFiles.area_folder(key), file])))
+	var again := AreaChanges.scene_of(key, json)
 	_check("  made again from the mod, the same", AreaChanges._whole(AreaChanges.of_scene(again, PackedStringArray())) == AreaChanges._whole(json))
 	again.free()
 	dock.new_area(MAP)
 	await _frames(5)
-	_check("  another has the next free number", dock.current_area().number == 16)
-	dock.open_area(7)
+	_check("  another has a name of its own", dock.current_area().key == "hall_2")
+	await _numbered_area(dock, json)
+	dock.open_area(key)
 	await _frames(5)
 	var said := PackedStringArray()
 	dock.game.told.connect(func(line: String) -> void: said.append(line), CONNECT_DEFERRED)
@@ -556,9 +565,24 @@ func _own_area(dock: Dock) -> void:
 		await _frames(1)
 	await _frames(3)
 	var all := "\n".join(said)
-	_check("  and the game is played there", all.contains("Teleported: area 7 at") and all.contains("area 7 is new") and not all.contains("left out"))
+	_check("  and the game is played there", all.contains("Teleported: area 100 at") and all.contains("area 100 is new: my-mod/hall") and not all.contains("left out"))
 	print(all)
 	dock.game.stop()
+
+
+# One made before areas had names: it opens, saves and is made as it was
+func _numbered_area(dock: Dock, like: Dictionary) -> void:
+	var older := {"format": 1, "area": 7, "new_area": like.new_area.duplicate(), "names": {"areas": {"7": "OLDER HALL"}}}
+	older.new_area.erase("name")
+	AreaChanges.write(ModFiles.area_file(7), older)
+	dock.open_area(7)
+	await _frames(5)
+	var area := dock.current_area()
+	_check("  one with a number still opens", area.number == 7 and area.key == "" and area.own and area.title == "OLDER HALL")
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  and is saved as it was", AreaChanges.read(ModFiles.area_file(7)) == JSON.parse_string(JSON.stringify(older))
+			and FileAccess.file_exists(ModFiles.folder() + "/files/COM/FDAT.T/0071.bin"))
 
 
 # The colours the images of an area put in a row of the video memory
@@ -573,7 +597,7 @@ func _palette(images: PackedByteArray, row: int) -> Array:
 	return [0, 0]
 
 
-func _has_setting(area: Area, named: String) -> bool:
+func _has_setting(area: Node, named: String) -> bool:
 	return area.get_property_list().any(func(p: Dictionary) -> bool: return p.name == named and p.usage & PROPERTY_USAGE_EDITOR)
 
 

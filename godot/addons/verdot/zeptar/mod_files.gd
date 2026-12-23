@@ -4,6 +4,7 @@ extends RefCounted
 
 const MODS := "res://mods"
 const SHARED := -1 # (AreaData.SHARED)
+const AREAS := "areas" # (its folder with a folder for each area of the mod's own)
 const GAME := "zeptar" # (mod.json's "game": other games leave the mod out)
 const DETAILS: Array[String] = ["name", "version", "author", "description"]
 
@@ -16,8 +17,22 @@ static func folder() -> String:
 	return MODS.path_join("my-mod")
 
 
-static func area_file(area: int) -> String:
+## The file of changes to an area: one of the game's by number, one of the mod's own by name
+static func area_file(area: Variant) -> String:
+	if area is String:
+		return area_folder(area) + "/area.json"
 	return "%s/maps/%03d.json" % [folder(), area] if area != SHARED else folder() + "/shared.json"
+
+
+## Where an area of the mod's own is, with all that is made for it
+static func area_folder(key: String) -> String:
+	return "%s/%s/%s" % [folder(), AREAS, key]
+
+
+## The names of the areas of the mod's own
+static func own_areas() -> PackedStringArray:
+	var all := folder().path_join(AREAS)
+	return DirAccess.get_directories_at(all) if DirAccess.dir_exists_absolute(all) else PackedStringArray()
 
 
 static func details() -> Dictionary:

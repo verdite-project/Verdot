@@ -13,6 +13,7 @@ const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Item
 		"item_types": "Items", "new_creatures": "Creatures", "object_types": "Object Kinds", "magic": "Magic"}
 
 @export_storage var number := AreaData.SHARED
+@export_storage var key := "" ## the name in the mod of an area of its own (its number is then AreaData.NEW), "" for one with a number
 @export_storage var kinds_known := [] ## (the shared kinds) names of the mod's new ones its file had when it was opened or saved
 @export_storage var own := false ## whether the mod adds it to the game's areas; if not, it is the disc's
 
@@ -46,6 +47,11 @@ var show_walked := false:
 var _map: Node3D # what is drawn of the map of an area of the mod's
 
 
+## What it is known by: its name in the mod, or its number
+func id() -> Variant:
+	return key if key != "" else number
+
+
 ## What the area is on the disc. Its `problem` says when it could not be read.
 func area_data() -> AreaData:
 	return AreaData.of(number)
@@ -74,6 +80,8 @@ func own_settings() -> Dictionary:
 		out["light_percent"] = percent
 	if roundi(sight * 100) != 100:
 		out["sight_percent"] = roundi(sight * 100)
+	if key != "" and title != "":
+		out["name"] = title
 	if title_file != "":
 		out["title_file"] = title_file
 	var start := get_node_or_null(START) as Node3D
@@ -85,7 +93,7 @@ func own_settings() -> Dictionary:
 func take_own(changes: Dictionary) -> void:
 	var settings: Dictionary = changes.new_area
 	own = true
-	title = changes.get("names", {}).get("areas", {}).get(str(number), "")
+	title = settings.get("name", "") if key != "" else changes.get("names", {}).get("areas", {}).get(str(number), "")
 	light = settings.get("light", light)
 	var percent: Array = settings.get("light_percent", [100, 100, 100])
 	brightness = maxf(percent.max(), 1.0) / 100.0

@@ -1,19 +1,25 @@
 # New areas for Shadow Tower
 
-A mod can add up to ten areas to the game, each with a map you make in Blender or any program that writes glTF.
+A mod can add up to 152 areas to the game, each with a map you make in Blender or any program that writes glTF.
 
 1. Put the `.glb` file in the project's folder.
-2. In the Verdot dock, press **New Area...** and choose it. The area opens with a node called Start on its floor.
+2. In the Verdot dock, press **New Area...** and choose it. The area gets the file's name (`hall.glb`:
+   `hall`), and opens with a node called Start on its floor.
 3. Move Start to where the player comes in, and turn it as you would a camera.
 4. Add creatures, objects and items from the dock. **Add Creature From Area...** makes a kind of the
    game's a new kind of your mod's: change its name, strength and looks in Items and Kinds, and put it in any area.
-5. Select the area's root node to change its name, light, sounds and music in the Inspector. Light Colour, Brightness and
+5. Select the area's root node to change what players see it called (Title), its light, sounds and music in the Inspector. Light Colour, Brightness and
    Sight change the light you chose; Title File is a square picture on black that shows as the player comes in, in 16 colours.
 6. Save, then press **Play Here**.
 
 When you change the `.glb` file, save the area again: the map is made again from it.
 
-Players get to the area with a script (`game.warp(7, place)`) or, while testing, from the teleport list.
+Players get to the area through a warp: add Object 1, 2 or 3 anywhere and choose the area under Leads To Area in the
+Inspector. Leads To Place is where they come out, 0, 0, 0 being Start; an area of the game's needs a place. A script can take them
+there too, `game.enter("my-mod/hall")` to Start or `game.warp("my-mod/hall", place)` to another
+place in it, or, while testing, from the teleport list. `my-mod` is the mod's folder in `mods`.
+
+An area is a folder, `areas/hall`, in the mod. An older project's areas with numbers (7, 16...) go on working as they are.
 
 ## Making the map
 

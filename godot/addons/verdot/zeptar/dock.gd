@@ -17,8 +17,7 @@ const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
 const SHARED_LINE := "Items and Kinds (All Areas)"
-## The numbers of areas the disc has none for, and the game's menus have a name's place for
-const FREE_AREAS: Array[int] = [7, 16, 19, 22, 29, 31, 34, 35, 36, 39]
+const MOST_AREAS := 152 # (what Zeptar has room for, those of all mods together)
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
 
 var undo: EditorUndoRedoManager
@@ -96,9 +95,10 @@ func count() -> void:
 
 
 ## Opens an area: taken from the disc the first time, with the mod's changes to it
-func open_area(number: int) -> void:
-	var path := "%s/%03d.tscn" % [SCENES, number] if number != AreaData.SHARED else SCENES + "/items_and_objects.tscn"
-	if not EditorInterface.get_open_scenes().has(path) and not _make_scene(number, path):
+func open_area(id: Variant) -> void: # (its number, or the name of one of the mod's own)
+	var path := "%s/%s/%s.tscn" % [SCENES, ModFiles.AREAS, id] if id is String \
+			else "%s/%03d.tscn" % [SCENES, id] if id != AreaData.SHARED else SCENES + "/items_and_objects.tscn"
+	if not EditorInterface.get_open_scenes().has(path) and not _make_scene(id, path):
 		return
 	EditorInterface.open_scene_from_path(path)
 	EditorInterface.set_main_screen_editor("3D")
@@ -110,7 +110,7 @@ func save_area(area: Area) -> void:
 		say("%s: the changes were not saved: %s" % [area.name, area.area_data().problem])
 		return
 	var notes := PackedStringArray()
-	var file := ModFiles.area_file(area.number)
+	var file := ModFiles.area_file(area.id())
 	var changes := AreaChanges.with_the_rest(AreaChanges.of_scene(area, notes), AreaChanges.read(file), area.kinds_known)
 	for note in notes:
 		say(note)
@@ -203,9 +203,10 @@ func _fill_areas() -> void:
 	if not _all_areas.is_empty() and (_filter.text == "" or SHARED_LINE.containsn(_filter.text)):
 		_areas.set_item_metadata(_areas.add_item(SHARED_LINE), AreaData.SHARED)
 	for area: Dictionary in _all_areas + AreaChanges.own_areas():
-		var line := "%02d  %s" % [area.area, String(area.title).capitalize()]
+		var line := ("%s  (%s)" % [String(area.title).capitalize(), area.area]) if area.area is String \
+				else "%02d  %s" % [area.area, String(area.title).capitalize()]
 		if _filter.text == "" or line.containsn(_filter.text):
-			_areas.set_item_metadata(_areas.add_item(line), int(area.area))
+			_areas.set_item_metadata(_areas.add_item(line), area.area if area.area is String else int(area.area))
 
 
 func _open_chosen() -> void:
@@ -219,48 +220,50 @@ func _choose_map() -> void:
 			new_area(ProjectSettings.localize_path(file)))
 
 
-## Adds an area to the mod with a glTF file of the project's as its map, and opens it. -1, and said why, when it cannot be.
-func new_area(map_file: String) -> int:
-	var taken := AreaChanges.own_areas().map(func(area: Dictionary) -> int: return area.area)
-	var free := FREE_AREAS.filter(func(number: int) -> bool: return not taken.has(number))
+## Adds an area to the mod with a glTF file of the project's as its map, and opens it. It is named after
+## the file. Its name, or "", and said why, when it cannot be.
+func new_area(map_file: String) -> String:
+	var taken := AreaChanges.own_areas().map(func(area: Dictionary) -> Variant: return area.area)
 	if not map_file.begins_with("res://"):
 		say("Put %s in the project's folder first: the area's map is made from it again when it changes." % map_file.get_file())
-		return -1
-	if free.is_empty():
-		say("The mod has %d areas of its own already: the game has no number for another." % taken.size())
-		return -1
+		return ""
+	if taken.size() >= MOST_AREAS:
+		say("The mod has %d areas of its own already: the game has no room for another." % taken.size())
+		return ""
 	var map: MapFile = MapFile.of(map_file)
 	if map.problem != "":
 		say(map.problem)
-		return -1
+		return ""
+	var key := NewKinds.key_for(map_file.get_file().get_basename(), taken, "area")
 	var start: Vector3 = map.floor_near_middle()
-	var changes := {"format": 1, "area": free[0], "new_area": {"map_file": map_file, "light": "tower", "sounds": 17, "music": 17,
-			"start": {"position": Space.position_to_game(start), "heading": 0}}, "names": {"areas": {str(free[0]): "NEW AREA"}}}
-	if not AreaChanges.write(ModFiles.area_file(free[0]), changes) or not (ModFiles.exists() or ModFiles.set_details({})):
-		say("%s cannot be written." % ModFiles.area_file(free[0]))
-		return -1
+	var changes := {"format": 1, "new_area": {"name": "NEW AREA", "map_file": map_file, "light": "tower", "sounds": 17, "music": 17,
+			"start": {"position": Space.position_to_game(start), "heading": 0}}}
+	if not AreaChanges.write(ModFiles.area_file(key), changes) or not (ModFiles.exists() or ModFiles.set_details({})):
+		say("%s cannot be written." % ModFiles.area_file(key))
+		return ""
 	_make_models()
 	_fill_areas()
-	open_area(free[0])
-	say("Area %d is new. Its name, light, sounds and music are in the Inspector; the player comes in at Start." % free[0])
-	return free[0]
+	open_area(key)
+	say("%s is new. What players see it called, its light, sounds and music are in the Inspector; the player comes in at Start." % key)
+	return key
 
 
-func _make_scene(number: int, path: String) -> bool:
+func _make_scene(id: Variant, path: String) -> bool:
 	var problems := PackedStringArray()
-	var changes := AreaChanges.read(ModFiles.area_file(number))
+	var changes := AreaChanges.read(ModFiles.area_file(id))
+	var number: int = id if id is int else AreaData.NEW
 	for needed: int in [maxi(number, 0)] + AreaChanges.areas_used(changes):
 		if not Game.export_area(needed, problems):
 			say(problems[0])
 			return false
-	var root := AreaChanges.scene_of(number, changes)
+	var root := AreaChanges.scene_of(id, changes)
 	if root == null:
 		say(AreaData.of(number).problem)
 		return false
 	var scene := PackedScene.new()
 	var error := scene.pack(root)
 	root.free()
-	DirAccess.make_dir_recursive_absolute(SCENES)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if error == OK:
 		error = ResourceSaver.save(scene, path)
 	if error != OK:
@@ -414,8 +417,9 @@ func play_here(more: PackedStringArray = []) -> void:
 		say("There is no floor under the view: move it over one to play there.")
 		return
 	var eyes := camera.origin + Vector3.DOWN * down + Vector3.UP * Space.EYES
-	if game.play(area.number, Space.position_to_game(eyes), Space.heading_to_game(camera.basis), ModFiles.MODS, more):
-		say("Starting Zeptar in area %d." % area.number)
+	var where: Variant = "%s/%s" % [ModFiles.folder().get_file(), area.key] if area.key != "" else area.number
+	if game.play(where, Space.position_to_game(eyes), Space.heading_to_game(camera.basis), ModFiles.MODS, more):
+		say("Starting Zeptar in %s." % area.name)
 	else:
 		say("%s did not start." % Game.path(Game.PROGRAM))
 

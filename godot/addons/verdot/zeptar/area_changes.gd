@@ -1,4 +1,4 @@
-## The mod's side of an area: <mod>/maps/NNN.json (the shared kinds': <mod>/shared.json), only what differs from the disc's (its format: Zeptar's docs/MODS.md).
+## The mod's side of an area: <mod>/maps/NNN.json, <mod>/areas/<name>/area.json for one of its own (the shared kinds': <mod>/shared.json), only what differs from the disc's (its format: Zeptar's docs/MODS.md).
 ## Made from a scene, and a scene made from it.
 @tool
 extends RefCounted
@@ -13,14 +13,16 @@ const NEAR := 0.0006 # metres: more than a scene's file loses, less than a unit 
 
 
 ## The scene of an area with a mod's changes ({}: as on the disc). Null when the area's files cannot be read.
-static func scene_of(area: int, changes: Dictionary) -> Area:
+static func scene_of(id: Variant, changes: Dictionary) -> Area:
 	var root := Area.new()
+	var area: int = id if id is int else AreaData.NEW
 	root.number = area
+	root.key = id if id is String else ""
 	var data := root.area_data()
 	if data.problem != "":
 		root.free()
 		return null
-	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Kinds"
+	root.name = "Items and Kinds" if area == AreaData.SHARED else root.key.capitalize() if root.key != "" else "Area %03d" % area
 	if changes.has("new_area"):
 		root.take_own(changes)
 	for part: String in changes.get("events_off", []):
@@ -75,15 +77,15 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	var out := {"format": 1}
 	if not new.is_empty():
 		out["new"] = new
-	if root.number != AreaData.SHARED:
+	if root.number != AreaData.SHARED and root.key == "":
 		out["area"] = root.number
-	var empty := 1 if root.number == AreaData.SHARED else 2 # (the format, and the area's number)
+	var empty := out.size() if new.is_empty() else 0 # (the format, and the area's number)
 	var off := Area.EVENTS.filter(func(part: String) -> bool: return root.events_off & 1 << Area.EVENTS.find(part))
 	if not off.is_empty():
 		out["events_off"] = off
 	if root.own:
 		out["new_area"] = root.own_settings()
-		if root.title != "":
+		if root.title != "" and root.key == "":
 			names["areas"] = {str(root.number): root.title}
 	for part: Array in [["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
 		if not part[1].is_empty():
@@ -152,7 +154,7 @@ static func with_the_rest(changes: Dictionary, before: Dictionary, known: Array)
 	return out
 
 
-## The areas the mod adds to the game's: [{area, title}]
+## The areas the mod adds to the game's: [{area, title}], `area` a name, or a number for one made before they had names
 static func own_areas() -> Array:
 	var out := []
 	var folder := ModFiles.folder().path_join("maps")
@@ -161,6 +163,10 @@ static func own_areas() -> Array:
 		if changes.has("new_area"):
 			var number := int(file.get_basename())
 			out.append({"area": number, "title": changes.get("names", {}).get("areas", {}).get(str(number), "")})
+	for key in ModFiles.own_areas():
+		var changes := read(ModFiles.area_file(key))
+		if changes.has("new_area"):
+			out.append({"area": key, "title": changes.new_area.get("name", key.replace("_", " "))})
 	return out
 
 
@@ -205,6 +211,8 @@ static func difference_of(root: Node3D, record: Record) -> Dictionary:
 	var out := record.values.duplicate(true)
 	if record.behaviour != "":
 		out["behaviour"] = record.behaviour.trim_prefix(ModFiles.folder() + "/")
+	if not record.leads_to.is_empty():
+		out["leads_to"] = record.leads_to
 	if not record.can_move():
 		return out
 	var disc := record.disc_values()

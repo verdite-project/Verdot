@@ -76,14 +76,31 @@ func area() -> int:
 	return GameLink.number("area")
 
 
-func area_name(of: int) -> String:
+## What players read. of: an area's number, or a mod's by name, "my-mod/sunken_hall"
+func area_name(of: Variant) -> String:
 	return GameLink.text("area_name", [of])
 
 
-## Takes the player to a place where the feet stand, at the next frame, with the game's own fade. heading: degrees, 0
-## looks to -Z, as a Godot camera does
-func warp(to_area: int, place: Vector3, heading := 0.0) -> void:
+## "my-mod/sunken_hall" of an area a mod adds by name, "" of any other. Its number is another at the next start: keep this.
+func area_key(of: int) -> String:
+	return GameLink.text("area_key", [of])
+
+
+## The number at this start of an area by name, -1 when there is none
+func area_number(name: String) -> int:
+	var answer: Variant = GameLink.ask("area_number", [name])
+	return answer if answer is int else -1
+
+
+## Takes the player to a place where the feet stand, at the next frame, with the game's own fade. to_area: a number, or a
+## mod's by name, "my-mod/sunken_hall". heading: degrees, 0 looks to -Z, as a Godot camera does
+func warp(to_area: Variant, place: Vector3, heading := 0.0) -> void:
 	GameLink.ask("warp", [to_area, place, GameLink.turn_of(heading, false)])
+
+
+## The same to where one comes into an area of a mod's: the start it has
+func enter(to_area: Variant) -> void:
+	GameLink.ask("warp", [to_area])
 
 
 ## The creatures in play now

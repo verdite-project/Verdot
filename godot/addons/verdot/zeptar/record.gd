@@ -16,6 +16,7 @@ const STARTING: Array[String] = ["item_types", "object_types"] # can start as a 
 ## Shown in the Inspector, by what the mod's names call them
 const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name", "new_creature": "creature_name"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
+const LeadsTo := preload("leads_to.gd")
 const ModFiles := preload("mod_files.gd")
 const NewKinds := preload("new_kinds.gd")
 const SharedKinds := preload("shared_kinds.gd")
@@ -37,6 +38,7 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number; [ADDED]: the disc's
+@export_storage var leads_to := {} ## (an object that is a warp) "leads_to" as in the mod's file; {}: where its params say
 @export_storage var values := {}     ## field -> value as the game has it, only where it is not the disc's
 
 var _visual: Node3D
@@ -83,6 +85,7 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	model_file = changes.get("model_file", model_file)
 	held_file = changes.get("held_file", held_file)
 	icon_file = changes.get("icon_file", icon_file)
+	leads_to = changes.get("leads_to", leads_to)
 	if changes.has("spells"):
 		spells = changes.spells.map(func(magic: float) -> int: return int(magic))
 
@@ -300,6 +303,8 @@ func _get_property_list() -> Array[Dictionary]:
 		out.append({"name": "starts_from", "type": TYPE_INT, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_ENUM,
 				"hint_string": "%s%s" % ["Itself:%d," % ADDED if key == "" else "", ",".join(_kinds_to_start_from(data).map(func(number: int) -> String:
 						return _choice(data.name_of(list, {}, number), number)))]})
+	if _is_warp():
+		out.append_array(LeadsTo.properties(leads_to))
 	for field: String in data.fields(list):
 		if not AreaData.PLACED.has(field):
 			out.append(_property(data, field))
@@ -327,6 +332,10 @@ func _disc_text(text: String) -> String:
 
 func _can_have_script() -> bool:
 	return BEHAVIOURS.has(list) and (list != "magic" or index < PLAYERS_MAGIC)
+
+
+func _is_warp() -> bool:
+	return list == "objects" and int(_data().record("object_types", int(all_values().type)).get("kind", 0)) in LeadsTo.WARPS
 
 
 # The magics a ring gives, a bit each
@@ -403,6 +412,8 @@ func _get(property: StringName) -> Variant:
 		return copy_of
 	if property == &"gives_magic" and data.is_ring(_like()):
 		return _bits(all_spells())
+	if property in LeadsTo.ALL and _is_warp():
+		return LeadsTo.shown(leads_to, property)
 	var text: Variant = TEXTS.find_key(String(property))
 	if text != null and _texts().has(text):
 		return texts.get(text, _disc_text(text))
@@ -431,6 +442,10 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"gives_magic" and list == "item_types" and _data() != null:
 		var magics := range(PLAYERS_MAGIC).filter(func(magic: int) -> bool: return int(value) & 1 << magic)
 		spells = [ADDED] if magics == _data().spells(_like()) else magics
+		return true
+	if property in LeadsTo.ALL and _data() != null and _is_warp():
+		leads_to = LeadsTo.changed(leads_to, property, value)
+		notify_property_list_changed()
 		return true
 	if property == &"starts_from" and STARTING.has(list):
 		copy_of = value

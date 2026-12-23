@@ -19,13 +19,15 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        64 -> 256 (PR #154; about 2 ms of a frame's 50 with all 256); [x] items lying in an area 28 -> 176 of the mods' beside
        the disc's, objects 240 -> 1024 (PR #155); [x] new areas 10 -> 152 by name, linked by warps (`leads_to`), PR
        #156; [x] new magic 0 -> 256 (PR #157).
-3. [ ] Zeptar: [x] own new-game start (PR #158); [x] story events, dialogue, shops and creatures with a mind of their own, without
+3. [x] Zeptar: [x] own new-game start (PR #158); [x] story events, dialogue, shops and creatures with a mind of their own, without
        code (`story.json`, PR #159); [x] several lights an area, and the disc's areas in another light (PR #160); [x] existing maps reshaped (#161).
-4. [ ] [x] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
-       settings and keys (Holyland PR #379); [x] more than 31 new magics (799, `feat/more-magic`, stacked on #379);
-       [ ] the stories without code (`story.json`) for Holyland too.
-5. [ ] Both: own spell looks, sounds and music, quests with a journal, own menus, cutscenes, new kinds of equipment, new
-       player abilities; a mod that replaces the title, the start and all areas (total conversion), with an example.
+4. [x] [x] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
+       settings and keys (Holyland PR #379); [x] more than 31 new magics (799, PR #380); [x] the stories without code
+       (`story.json`) for Holyland too (PR #382).
+5. [ ] Both: [x] quests with a journal (Zeptar #162, Holyland #382); [x] sounds and music (#163, #383); [x] films (#164, #384);
+       [x] the title, the logos, the opening and the ending (#165, #385); [x] a total conversion as an example,
+       `modding/examples/whole_game` (#166; Holyland `feat/whole-game`, on #385): Zeptar's "The Drowned Bell", Holyland's "The Keeper's Lamp".
+       [ ] own spell looks; [ ] own menus; [ ] new kinds of equipment; [ ] new player abilities.
 
 Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
 creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.

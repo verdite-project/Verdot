@@ -31,6 +31,7 @@ var _magic_hit := [] # [enemy handle, the magic's name] of the magic hit told la
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _is_just_loaded := false # a game was begun or loaded, and no frame of it was told yet
 var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
 var _talking := false # it has it
 var _button: Asked # the one waiting for a button; null
@@ -125,10 +126,15 @@ func event(what: int, a := 0, b := 0, c := 0, d := 0) -> Variant:
 	var started := Time.get_ticks_usec()
 	var answer: Variant = null
 	match what:
-		0: _frame(a / 60.0)
-		1: _loaded()
+		0:
+			_is_just_loaded = false
+			_frame(a / 60.0)
+		1:
+			_loaded()
+			_is_just_loaded = true
 		2:
-			_waits.clear()
+			if not _is_just_loaded: # (on_loaded's waits are for the map told right after it)
+				_waits.clear()
 			_map = a
 			_tell(_behaviours, "on_map_entered", [a])
 		3: _item_used(a)

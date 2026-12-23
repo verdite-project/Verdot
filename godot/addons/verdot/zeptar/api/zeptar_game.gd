@@ -224,6 +224,12 @@ func is_filming() -> bool:
 	return GameLink.yes("is_filming")
 
 
+## Whether the player has met a kind of creature, so that the creature book has its page: a mod's with a "book" by name
+## ("my-mod/stone_maid"), or a number of the disc's (0 to 150)
+func has_met(kind: Variant) -> bool:
+	return GameLink.yes("kind_is_met", [kind])
+
+
 ## One of the game's own event flags (0 to 31), which its areas' scripts read; for a mod's own, use `save`
 func flag(number: int) -> bool:
 	return GameLink.yes("flag", [number])

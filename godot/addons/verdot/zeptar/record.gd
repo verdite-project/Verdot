@@ -37,12 +37,13 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var id := "" ## (a thing the mod adds) what the players' saves and the mod's scripts know it by
 @export_storage var key := "" ## (an item, magic or kind of creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" or "magic_descriptions" -> what the mod calls it
-@export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
+@export_storage var model_file := "" ## (a kind of creature or item, or magic of the mod's own) the glTF file it is drawn with; "" the game's own model
 @export_storage var held_file := "" ## (an item's kind) the glTF file it is in the player's hand; "" the game's own model
 @export_storage var icon_file := "" ## (an item's kind) the picture its icon in the menus is made from; "" the game's own
 @export_storage var behaviour := "" ## its script, "res://mods/<mod>/scripts/maid.gd"; "" none
 @export_storage var spells := [ADDED] ## (a ring) the magics it gives, by number, or name for the mod's; [ADDED]: the disc's
 @export_storage var tint := "" ## (magic of the mod's own) the one colour its pictures are shades of, "#40c0ff"; "" as the magic it starts from
+@export_storage var glows := true ## (magic of the mod's own) the glow the game has around what flies
 @export_storage var has_page := false ## (a kind of creature the mod adds) a page of its own in the creature book
 @export_storage var page := {} ## what it says: "book" as in the mod's file
 @export_storage var leads_to := {} ## (an object that is a warp) "leads_to" as in the mod's file; {}: where its params say
@@ -98,6 +99,7 @@ func take(data: AreaData, changes: Dictionary) -> void:
 	if changes.has("spells"):
 		spells = changes.spells.map(_number_or_name)
 	tint = changes.get("tint", tint)
+	glows = changes.get("glow", glows)
 	has_page = has_page or changes.has("book")
 	page = changes.get("book", page)
 
@@ -336,7 +338,7 @@ func _get_property_list() -> Array[Dictionary]:
 	if _can_have_script():
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.gd"})
-	if DRAWN.has(list):
+	if _can_be_drawn():
 		out.append({"name": "drawn_with", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
 				"hint_string": "*.glb,*.gltf"})
 	if list == "item_types":
@@ -353,6 +355,7 @@ func _get_property_list() -> Array[Dictionary]:
 				"hint_string": "%d/%d:%s" % [TYPE_INT, PROPERTY_HINT_ENUM, ",".join(_own_magic().map(func(called: String) -> String:
 						return _new_choice(_own_magic_title(called), called)))]})
 	if list == NewKinds.MAGIC and key != "":
+		out.append({"name": "with_glow", "type": TYPE_BOOL, "usage": PROPERTY_USAGE_EDITOR})
 		out.append({"name": "one_colour", "type": TYPE_BOOL, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED})
 		if tint != "":
 			out.append({"name": "colour", "type": TYPE_COLOR, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_COLOR_NO_ALPHA})
@@ -371,6 +374,11 @@ func _get_property_list() -> Array[Dictionary]:
 		if not AreaData.PLACED.has(field):
 			out.append(_property(data, field))
 	return out
+
+
+# (the disc's own magic keeps its models: a new one that starts from it can have others)
+func _can_be_drawn() -> bool:
+	return DRAWN.has(list) or (list == NewKinds.MAGIC and key != "")
 
 
 func _can_start_from_another() -> bool:
@@ -482,7 +490,7 @@ func _get(property: StringName) -> Variant:
 		return key if key != "" else id
 	if property == &"script_file" and _can_have_script():
 		return behaviour
-	if property == &"drawn_with" and DRAWN.has(list):
+	if property == &"drawn_with" and _can_be_drawn():
 		return model_file
 	if property == &"menu_picture" and list == "item_types":
 		return icon_file
@@ -494,6 +502,8 @@ func _get(property: StringName) -> Variant:
 		return _bits(all_spells())
 	if property == &"gives_new_magic" and data.is_ring(_like()):
 		return all_spells().filter(func(magic: Variant) -> bool: return magic is String).map(NewKinds.to_choice)
+	if property == &"with_glow" and list == NewKinds.MAGIC:
+		return glows
 	if property == &"one_colour" and list == NewKinds.MAGIC:
 		return tint != ""
 	if property == &"colour" and list == NewKinds.MAGIC:
@@ -518,7 +528,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	if property == &"script_file" and _can_have_script():
 		behaviour = value
 		return true
-	if property == &"drawn_with" and DRAWN.has(list):
+	if property == &"drawn_with" and _can_be_drawn():
 		_draw_with(value)
 		return true
 	if property == &"menu_picture" and list == "item_types":
@@ -533,6 +543,9 @@ func _set(property: StringName, value: Variant) -> bool:
 		return true
 	if property == &"gives_new_magic" and list == "item_types" and _data() != null:
 		_give_magic(all_spells().filter(func(magic: Variant) -> bool: return not magic is String) + _names_chosen(value))
+		return true
+	if property == &"with_glow" and list == NewKinds.MAGIC:
+		glows = value
 		return true
 	if property == &"one_colour" and list == NewKinds.MAGIC:
 		tint = "" if not value else tint if tint != "" else "#ffffff"

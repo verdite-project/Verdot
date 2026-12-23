@@ -28,7 +28,7 @@ static func update(notes: PackedStringArray) -> void:
 	var made := {}
 	for file: String in wanted:
 		var source: String = wanted[file].source
-		var stamp := "%d %s" % [VERSION, FileAccess.get_md5(source)]
+		var stamp := "%d %s%s" % [VERSION, FileAccess.get_md5(source), wanted[file].get("as", "")]
 		if before.get(file, "") == stamp and FileAccess.file_exists(ModFiles.folder().path_join(file)):
 			made[file] = stamp
 			continue
@@ -122,7 +122,7 @@ static func _icon(path: String) -> RefCounted:
 	return IconFile.new(path)
 
 
-# The first file in the mod -> {source, read}
+# The first file in the mod -> {source, read}, and "as" when more than the source says how it is made
 static func _wanted() -> Dictionary:
 	const ITEM_MEMBERS := 2
 	const OBJECT_MEMBERS := 3
@@ -142,6 +142,11 @@ static func _wanted() -> Dictionary:
 	for key: String in new_creatures:
 		if new_creatures[key].has("model_file"):
 			out[NewKinds.folder_of(NewKinds.CREATURES, key) + "/model.bin"] = {"source": new_creatures[key].model_file, "read": _model_of(ModelFile.CREATURE)}
+	var new_magic := NewKinds.written_out(all_shared, NewKinds.MAGIC)
+	for key: String in new_magic:
+		if new_magic[key].has("model_file"):
+			out[NewKinds.folder_of(NewKinds.MAGIC, key) + "/shot.bin"] = {"source": new_magic[key].model_file,
+					"read": _model_of(ModelFile.shot_of(new_magic[key].copy_of)), "as": str(new_magic[key].copy_of)}
 	var shared: Dictionary = all_shared.get("changed", {})
 	var items: Dictionary = shared.get("item_types", {})
 	var objects: Dictionary = shared.get("object_types", {})

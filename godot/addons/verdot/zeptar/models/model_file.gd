@@ -17,6 +17,11 @@ const HELD := {"sheet": Vector2i(128, 128), "poses": false, "bytes": 10 << 10}
 const OBJECT := {"sheet": Vector2i(128, 128), "poses": true, "bytes": 64 << 10}
 const CREATURE := {"sheet": Vector2i(256, 128), "poses": true, "bytes": 128 << 10}
 
+## What flies when a magic is cast, its front to -Z. The game's room for a magic's models is 16 KB, with those the magic keeps.
+const SHOT := {"sheet": Vector2i(128, 128), "poses": false, "bytes": 7 << 10}
+## The size a magic of the disc's gives its model as it leaves the hand (player_fire_magic_shot): the file's is made up for it
+const SHOT_SIZES := {1: 0.25, 3: 0.125, 4: 2.0, 6: 0.75, 7: 0.25, 9: 0.1875, 10: 0.5, 12: 0.5, 13: 2.0, 15: 0.25, 16: 0.25}
+
 const NOWHERE := Vector2i(0, 512) # in the video memory, under its end: Zeptar finds the picture a place
 const ANY_PALETTE := 0x8000       # (a face's texture words, until then)
 const ANY_PAGE := 0x880
@@ -38,6 +43,11 @@ var _mesh: PosedMesh
 var _numbers := PackedInt32Array() # a point of the file -> of the model
 var _poses: Array[PackedVector3Array] = [] # the model's points; the first is how the model is without an animation
 var _clips := {} # number -> the numbers of its poses in order
+
+
+## The kind of model that a magic like this one of the disc's has
+static func shot_of(like: int) -> Dictionary:
+	return SHOT.merged({"size": 1.0 / SHOT_SIZES.get(like, 1.0)})
 
 
 ## The model and its picture
@@ -75,7 +85,7 @@ func _read_poses(kind: Dictionary) -> Array[PackedVector3Array]:
 	var numbered := _numbered_animations() if kind.poses else {}
 	if numbered.is_empty():
 		_clips = {0: [0]}
-		return [_mesh.points_at(-1, 0.0)]
+		return [Transform3D(Basis.from_scale(Vector3.ONE * kind.get("size", 1.0))) * _mesh.points_at(-1, 0.0)]
 	var seconds := 0.0
 	for animation: int in numbered.values():
 		seconds += _mesh.animations[animation].length

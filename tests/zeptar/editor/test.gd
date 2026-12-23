@@ -326,6 +326,9 @@ func _new_magic(dock: Dock) -> void:
 	frost.set("one_colour", true)
 	_check("  its colour is asked for when it has one", _shows(frost, "colour") and frost.get("colour") == Color.WHITE)
 	frost.set("colour", Color8(0x40, 0xC0, 0xFF))
+	frost.set("drawn_with", FIGURE)
+	frost.set("with_glow", false)
+	_check("  only the mod's own can be drawn with another model", _shows(frost, "drawn_with") and not _shows(_find(shared, "magic", 3), "drawn_with"))
 	var unused := dock.add_kind(shared, _find(shared, "magic", 2))
 	_check("  one that starts from magic with no name starts from the first", unused.copy_of == 0)
 	unused.set("name_in_files", "spark")
@@ -339,12 +342,15 @@ func _new_magic(dock: Dock) -> void:
 	EditorInterface.save_scene()
 	await _frames(2)
 	var json := AreaChanges.read(ModFiles.folder() + "/shared.json")
-	_check("  all is saved", json.new.get("magic") == {"frost": {"copy_of": 3.0, "name": "Frost", "description": "Cold.", "mp_cost": 5.0, "tint": "#40c0ff"},
+	_check("  all is saved", json.new.get("magic") == {"frost": {"copy_of": 3.0, "name": "Frost", "description": "Cold.", "mp_cost": 5.0, "tint": "#40c0ff",
+			"model_file": FIGURE, "glow": false},
 			"spark": {"copy_of": 0.0}} and json.changed.item_types.get("197") == {"spells": [3.0, "frost", "spark"]})
+	_check("  its model is made for the game", ["shot.bin", "shot.tim"].all(func(file: String) -> bool:
+			return FileAccess.file_exists("%s/magic/frost/%s" % [ModFiles.folder(), file])))
 	json.new.magic["rime"] = {"copy_of": "frost", "mp_cost": 1.0}
 	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, json)
 	var rime := again.records().filter(func(record: Record) -> bool: return record.key == "rime")[0] as Record
-	_check("  and read again", rime.copy_of == 3 and rime.values == {"mp_cost": 1.0} and rime.tint == "#40c0ff"
+	_check("  and read again", rime.copy_of == 3 and rime.values == {"mp_cost": 1.0} and rime.tint == "#40c0ff" and rime.model_file == FIGURE and not rime.glows
 			and rime.texts == {"magic": "Frost", "magic_descriptions": "Cold."} and _find(again, "item_types", 197).spells == [3, "frost", "spark"])
 	again.free()
 	ring.set("gives_new_magic", [])

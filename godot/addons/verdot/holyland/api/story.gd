@@ -198,6 +198,24 @@ func _do_signal(step: Dictionary, about: About) -> void:
 		object.signal_it(step.on)
 
 
+func _do_move(step: Dictionary, about: About) -> void:
+	var object := _object(step.object, about)
+	if object != null:
+		await object.move_to(_place(step.position), step.seconds)
+
+
+func _do_show(step: Dictionary, about: About) -> void:
+	var object := _object(step.object, about)
+	if object != null:
+		object.shown = step.shown
+
+
+func _do_shatter(step: Dictionary, about: About) -> void:
+	var object := _object(step.object, about)
+	if object != null:
+		object.shatter()
+
+
 func _do_run_script(step: Dictionary, _about: About) -> void:
 	game.run_script(step.script)
 

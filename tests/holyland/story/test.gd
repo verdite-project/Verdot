@@ -2,6 +2,7 @@
 ## for the game that notes what it is asked. What all games' stories share, the reader too, is tested with Zeptar's.
 extends SceneTree
 
+const Glides := preload("res://addons/verdot/story/glides.gd")
 const Story := preload("res://addons/verdot/holyland/api/story.gd")
 const StoryFile := preload("res://addons/verdot/story/story_file.gd")
 const StoryTeller := preload("res://addons/verdot/holyland/api/story_teller.gd")
@@ -26,6 +27,7 @@ var _on_ground := [true] # what the player is, asked again and again; the last s
 func _initialize() -> void:
 	_tables()
 	await _steps()
+	_on_the_way()
 	await _conditions()
 	await _events()
 	await _over_maps()
@@ -41,6 +43,11 @@ func talk(words: String, choices: String) -> int:
 	_pages.append([words, choices.split("\n", false)])
 	await process_frame
 	return _answers.pop_front() if not _answers.is_empty() else -1
+
+
+func glide(object: HolylandObject, to: Vector3, turned: Variant, seconds: float) -> Signal:
+	_did.append("glide %d %s %s %s" % [object.number, to, turned, seconds])
+	return process_frame
 
 
 func follow(sound: HolylandSound) -> void:
@@ -156,6 +163,7 @@ func _steps() -> void:
 		{"do": "cast", "magic": "frost"}, {"do": "raise", "attribute": "strength", "by": 2}, {"do": "flag", "flag": 3}, {"do": "value", "value": 9, "to": 200},
 		{"do": "map_flag", "flag": 5, "map": 2}, {"do": "map_flag", "flag": 6}, {"do": "sound", "sound": 9}, {"do": "sound", "sound": 9, "bank": "menu"},
 		{"do": "play", "file": "a.ogg"}, {"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
+		{"do": "move", "object": 9, "seconds": 0.1}.merged(here), {"do": "show", "object": 9, "shown": false}, {"do": "show", "object": 10}, {"do": "shatter", "object": 9},
 		{"do": "run_script", "script": 31}, {"do": "spawn", "enemy": 12}, {"do": "spawn", "enemy": 13}.merged(here), {"do": "face_player"}, {"do": "face_player", "creature": "kind 107"}, {"do": "walk", "seconds": 0.05}.merged(here), {"do": "hurt", "by": 5},
 		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "equip", "item": "herb"}, {"do": "equip", "item": "nothing"}, {"do": "take_off", "item": 23}, {"do": "afflict", "ailment": "curse", "seconds": 1.5}, {"do": "cure", "ailment": "magic_seal"}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "picture", "name": "map", "file": "ui/map.png"}, {"do": "picture", "name": "map"}, {"do": "hud"}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
 		{"do": "warp", "map": 0, "heading": 90}.merged(here), {"do": "mark", "name": "end"}]}]})
@@ -171,11 +179,45 @@ func _steps() -> void:
 	_check("flags: %s" % _story_flags, _story_flags == {"flag 3 <null>": 1, "value 9 <null>": 200, "map 2 5": 1, "map 0 6": 1})
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4! 4.0", "player_gain_experience 5", "teach_magic 12", "launch_magic tale/frost", "play_sound common 9 100", "play_sound menu 9 100",
-			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "spawn 12", "spawn 13 (1.0, 2.0, -3.0)", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
+			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "glide 9 (1.0, 2.0, -3.0) <null> 0.1", "object_show 9 false", "object_break 9", "run_script 31", "spawn 12", "spawn 13 (1.0, 2.0, -3.0)", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
 			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "equip tale/herb", "take_off 23", "afflict 3 1500", "cure 5", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "show_picture tale map ui/map.png", "hide_picture tale map", "show_hud true", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted[i] if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
+
+
+# ---- Objects on their way ----
+
+class Thing:
+	var number := 1
+	var here := true
+	var position := Vector3()
+	var rotation_degrees := Vector3(0, 170, 0)
+
+
+func _on_the_way() -> void:
+	var glides := Glides.new()
+	var thing := Thing.new()
+	var ends: Array[String] = []
+	glides.begin(thing, Vector3(4, 0, 0), Vector3(0, -170, 0), 2.0).connect(ends.append.bind("turned"))
+	glides.frame(0.5)
+	_check("a quarter of the way: %s" % thing.position, thing.position.is_equal_approx(Vector3(1, 0, 0)))
+	_check("  turned the short way: %s" % thing.rotation_degrees, is_equal_approx(thing.rotation_degrees.y, 175.0))
+	glides.begin(thing, Vector3(1, 3, 0), null, 1.0).connect(ends.append.bind("up"))
+	_check("another ends the first", ends == ["turned"])
+	glides.frame(0.4)
+	glides.frame(5.0)
+	glides.frame(5.0)
+	_check("there, once: %s %s" % [thing.position, ends], thing.position == Vector3(1, 3, 0) and ends == ["turned", "up"])
+	glides.begin(thing, Vector3(), null, 0.0)
+	glides.frame(0.01)
+	_check("at once", thing.position == Vector3())
+	glides.begin(thing, Vector3(9, 9, 9), null, 1.0).connect(ends.append.bind("gone"))
+	thing.here = false
+	glides.frame(1.0)
+	thing.here = true
+	glides.frame(1.0)
+	_check("its map was left", thing.position == Vector3() and ends.size() == 2)
 
 
 # ---- The conditions ----

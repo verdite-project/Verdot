@@ -34,6 +34,12 @@ static func text(name: String, args: Array = []) -> String:
 	return answer if answer is String else ""
 
 
+## Of one that answers a place, or three numbers of another kind
+static func place(name: String, args: Array = []) -> Vector3:
+	var answer: Variant = ask(name, args)
+	return answer if answer is Vector3 else Vector3()
+
+
 ## Thousandths of a degree, as the game's functions take a heading
 static func turn_of(degrees: float) -> int:
 	return roundi(wrapf(degrees, -180.0, 180.0) * 1000.0)

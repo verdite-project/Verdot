@@ -3,6 +3,7 @@
 ## Not for mods: nothing here is called from their scripts but wait().
 extends SceneTree
 
+const Glides := preload("../../story/glides.gd")
 const StoryFile := preload("../../story/story_file.gd")
 const StoryTeller := preload("story_teller.gd")
 
@@ -31,6 +32,7 @@ var _magic_hit := [] # [enemy handle, the magic's name] of the magic hit told la
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _glides := Glides.new()
 var _gear := "" # what is in each slot, as told last (player_gear)
 var _is_just_loaded := false # a game was begun or loaded, and no frame of it was told yet
 var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
@@ -111,6 +113,7 @@ func stop() -> void:
 	OS.remove_logger(_errors_logger)
 	_errors_logger = null
 	_waits.clear()
+	_glides.forget()
 	_talks.clear()
 	_button = null
 	_behaviours.clear()
@@ -136,6 +139,7 @@ func event(what: int, a := 0, b := 0, c := 0, d := 0) -> Variant:
 		2:
 			if not _is_just_loaded: # (on_loaded's waits are for the map told right after it)
 				_waits.clear()
+				_glides.forget()
 			_map = a
 			_tell(_behaviours, "on_map_entered", [a])
 		3: _item_used(a)
@@ -203,6 +207,7 @@ func load_json(text: String) -> void:
 ## Every behaviour made again from its file (Verdot's Play Here, when a script changed); `save` is kept
 func reload() -> void:
 	_waits.clear() # (first: what holds a behaviour stops Godot reloading its script)
+	_glides.forget()
 	_forget_talks()
 	_errors.clear()
 	_behaviours.clear()
@@ -232,6 +237,11 @@ func wait(seconds: float) -> Signal:
 	waiting.seconds = seconds
 	_waits.append(waiting)
 	return waiting.done
+
+
+## Moves an object to a place in so many seconds (HolylandObject.move_to)
+func glide(object: HolylandObject, to: Vector3, turned: Variant, seconds: float) -> Signal:
+	return _glides.begin(object, to, turned, seconds)
 
 
 ## Words, and choices with one on each line, for the message box when its turn comes: the choice taken
@@ -372,6 +382,7 @@ func _frame(seconds: float) -> void:
 		if waiting.seconds <= 0.0:
 			_waits.erase(waiting)
 			waiting.done.emit()
+	_glides.frame(seconds)
 	_compare_gear()
 	_tell(_behaviours.filter(_in_play), "on_frame", [seconds])
 	_tell(_creatures.values(), "on_frame", [seconds])
@@ -380,6 +391,7 @@ func _frame(seconds: float) -> void:
 
 func _loaded() -> void:
 	_waits.clear()
+	_glides.forget()
 	_forget_talks()
 	host.call("clear_texts")
 	host.call("player_moves_as_before")

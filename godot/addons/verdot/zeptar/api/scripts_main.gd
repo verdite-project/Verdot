@@ -12,7 +12,7 @@ const StoryTeller := preload("story_teller.gd")
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED, BUTTON_PRESSED, SHOT_FIRED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED, BUTTON_PRESSED, SHOT_FIRED, GEAR_CHANGED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -134,6 +134,9 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 		CREATURE_USED: answer = _creature_used(a, b)
 		BUTTON_PRESSED: _button_pressed(a)
 		SHOT_FIRED: _shot_fired(a, b)
+		GEAR_CHANGED:
+			_compare_worn()
+			_tell(_of_mod, "on_equipped", [a, b, c])
 		PAGE_ANSWERED:
 			if _asked.has(a): # (else a plugin's, or of scripts loaded again since)
 				var asked: Asked = _asked[a]
@@ -160,6 +163,8 @@ func load_json(text: String) -> void:
 	_button = null
 	_of_creature.clear()
 	_in_play.clear()
+	for item: ZeptarItemBehavior in _of_item.values():
+		item.is_worn = false # (the game tells of all that is on once more)
 	_area = NO_AREA
 	var all: Variant = JSON.parse_string(text) if text != "" else {}
 	_kept = {}
@@ -189,6 +194,7 @@ func reload() -> void:
 	for handle: int in _in_play:
 		_meet(handle)
 	_tell(_lasting(), "on_loaded", [])
+	_compare_worn()
 	_count_failures()
 
 
@@ -400,6 +406,18 @@ func _magic_cast(magic: int, cost: int) -> int:
 	_tell(_one(_of_magic, magic), "on_cast", [cast])
 	_tell(_of_mod, "on_magic_cast", [cast])
 	return cast.cost
+
+
+# (after each change, not of the one thing: what goes from one hand to the other stays on)
+func _compare_worn() -> void:
+	if _of_item.is_empty():
+		return
+	var worn := _player.worn()
+	for item: int in _of_item:
+		var one: ZeptarItemBehavior = _of_item[item]
+		if one.is_worn != (item in worn):
+			one.is_worn = not one.is_worn
+			_tell([one], "on_put_on" if one.is_worn else "on_taken_off", [])
 
 
 func _shot_fired(handle: int, magic: int) -> void:

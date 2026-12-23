@@ -5,6 +5,8 @@
 ## The kinds of fields: ../../story/story_words.gd.
 extends "../../story/story_words.gd"
 
+const AILMENT := "ailment" # by name, "poison": what ails the player, or helps them, for a time
+
 ## "when" of an event. `one`: only the first whose conditions hold happens, so what someone says later stands under what they say first.
 const EVENTS := {
 	"game_begun": {"about": "", "one": false, "fields": {}},
@@ -15,6 +17,7 @@ const EVENTS := {
 	"object_used": {"about": "object", "one": true, "fields": {"object": [OBJECT, REQUIRED]}},
 	"item_used": {"about": "item", "one": true, "fields": {"item": [ITEM, REQUIRED], "used_up": [YES, false]}},
 	"item_picked_up": {"about": "item", "one": false, "fields": {"item": [ITEM, REQUIRED]}},
+	"put_on": {"about": "item", "one": false, "fields": {"item": [ITEM, REQUIRED]}},
 	"key_pressed": {"about": "", "one": true, "fields": {"key": [NAME, REQUIRED]}},
 }
 const EVERY_EVENT := {"area": [AREA, ""], "once": [YES, false], "if": [CONDITIONS_LIST, []], "do": [STEPS_LIST, []]}
@@ -46,6 +49,10 @@ const STEPS := {
 	"push": {"ahead": [REAL, 0.0], "up": [REAL, 0.0]},
 	"heal": {"hp": [NUMBER, 0], "mp": [NUMBER, 0]},
 	"raise": {"attribute": [ATTRIBUTE, REQUIRED], "by": [NUMBER, 1]},
+	"equip": {"item": [ITEM, REQUIRED]},
+	"take_off": {"item": [ITEM, REQUIRED]},
+	"afflict": {"ailment": [AILMENT, REQUIRED], "seconds": [REAL, 60.0], "strength": [NUMBER, 1]},
+	"cure": {"ailment": [AILMENT, REQUIRED]},
 	"shop": {"shop": [NAME, REQUIRED]},
 	"if": {"if": [CONDITIONS_LIST, REQUIRED], "then": [STEPS_LIST, []], "else": [STEPS_LIST, []]},
 	"run": {"steps": [NAME, REQUIRED]},
@@ -63,6 +70,7 @@ const CONDITIONS := {
 	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, ""]},
 	"setting": {"setting": [NAME, REQUIRED], "value": [NUMBER, 1]},
 	"attribute": {"attribute": [ATTRIBUTE, REQUIRED], "at_least": [NUMBER, REQUIRED]},
+	"ailment": {"ailment": [AILMENT, REQUIRED], "at_least": [NUMBER, 1]},
 	"hp_below": {"percent": [NUMBER, REQUIRED]},
 	"has_mp": {"at_least": [NUMBER, REQUIRED]},
 	"on_ground": {},
@@ -71,8 +79,10 @@ const CONDITIONS := {
 
 const DEEDS: Array[String] = ["stand", "walk", "wander", "follow"]
 const FIGHTING: Array[String] = ["never", "when_hurt", "when_near"]
+const AILMENTS: Array[String] = ["poison", "paralysis", "darkness", "slowness", "curse", "torch", "creatures_halted", "fire_ward", "poison_ward",
+	"attack_boost", "light", "acid_ward", "unsealed"]
 ## The kinds of fields that are one of some words
-const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING}
+const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING, AILMENT: AILMENTS}
 ## Of the entries for one creature the first whose conditions hold says what it does; with none it is as the game has it.
 const PERSON := {"creature": [CREATURE, REQUIRED], "area": [AREA, ""], "if": [CONDITIONS_LIST, []], "does": [DOES, "stand"], "path": [PLACES, []], "reach": [NUMBER, 4000],
 		"fights": [FIGHTS, "never"], "safe": [YES, false]}

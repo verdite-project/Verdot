@@ -90,6 +90,7 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"player_get": return {"hp": 30, "max_hp": 100, "mp": 5, "max_mp": 50}.get(a, 0)
 		"player_equipment": return 400 if a == ZeptarPlayer.Slot.RIGHT_HAND else -1
 		"player_attribute": return 12
+		"player_ailment": return 2 if a == ZeptarPlayer.Ailment.CURSE else 0
 		"player_heading": return 1024
 		"player_on_ground": return _on_ground.pop_front() if _on_ground.size() > 1 else _on_ground[0]
 		"setting": return 2
@@ -171,6 +172,7 @@ func _steps() -> void:
 		{"do": "sound", "sound": 9}, {"do": "wait", "seconds": 2}, {"do": "open"}, {"do": "open", "object": "gate"}, {"do": "remove", "object": 4}, {"do": "spawn", "creature": "smith"},
 		{"do": "face_player"}, {"do": "walk", "seconds": 0.2}.merged(here), {"do": "hurt", "by": 5}, {"do": "kill", "creature": "man"},
 		{"do": "kill", "creature": "nobody"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10, "mp": 500}, {"do": "raise", "attribute": "speed", "by": 2},
+		{"do": "equip", "item": "blade"}, {"do": "equip", "item": "not_there"}, {"do": "take_off", "item": "blade"}, {"do": "afflict", "ailment": "poison", "seconds": 1.5, "strength": 2}, {"do": "cure", "ailment": "acid_ward"},
 		{"do": "raise", "attribute": "beauty"}, {"do": "mark", "name": "end"}]
 	var teller := _teller({"events": [{"when": "creature_used", "creature": "smith", "do": [{"do": "add", "name": "n", "by": 4}] + steps}]})
 	var talk := ZeptarTalk.new()
@@ -185,16 +187,17 @@ func _steps() -> void:
 	var wanted := ["notice 4!", "show_text tale count 4 500 150", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
 			"object_open 69641", "object_remove 69636", "spawn tale/smith", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
 			"creature_act 7 3", "wait 0.1", "creature_turn 7 1838 false", "creature_roam 7", "creature_act 7 3", "wait 0.1", "creature_hurt 7 5", "creature_hurt 7 32767",
-			"player_set mp 2", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2"]
+			"player_set mp 2", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2",
+			"player_equip tale/blade -1", "player_take_off 3", "player_afflict 0 1500 2", "player_cure 11"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted.get(i) if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
 
-	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "quest", "setting", "attribute", "hp_below", "has_mp", "on_ground", "chance"]
+	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "quest", "setting", "attribute", "ailment", "hp_below", "has_mp", "on_ground", "chance"]
 	var yes := [{"name": "m"}, {"item": "blade"}, {"item": 400}, {"flag": 3}, {"area": "hall"}, {"creature": 48}, {"quest": "q"}, {"setting": "s", "value": 2},
-			{"attribute": "soul", "at_least": 12}, {"percent": 31}, {"at_least": 5}, {}, {"percent": 100}]
+			{"attribute": "soul", "at_least": 12}, {"ailment": "curse", "at_least": 2}, {"percent": 31}, {"at_least": 5}, {}, {"percent": 100}]
 	var no := [{"name": "m", "at_least": 2}, {"item": "blade", "count": 2}, {"item": 401}, {"flag": 4}, {"area": 18}, {"creature": 47}, {"quest": "p"}, {"setting": "s"},
-			{"attribute": "soul", "at_least": 13}, {"percent": 30}, {"at_least": 6}, {}, {"percent": 0}]
+			{"attribute": "soul", "at_least": 13}, {"ailment": "poison"}, {"percent": 30}, {"at_least": 6}, {}, {"percent": 0}]
 	_check("every condition is tried", held == Words.CONDITIONS.keys())
 	var tests := [{"do": "mark", "name": "m"}, {"do": "quest", "quest": "q", "stage": "a"}]
 	for i in held.size():
@@ -207,7 +210,7 @@ func _steps() -> void:
 	teller.on_loaded()
 	teller.on_frame(0.1)
 	await _frames()
-	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 13, "not_no": 13, "turned_no": 13})
+	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 14, "not_no": 14, "turned_no": 14})
 
 	teller = _teller({"events": [{"when": "game_begun", "do": [{"do": "run", "steps": "round"}, {"do": "mark", "name": "after"}]}],
 			"steps": {"round": [{"do": "add", "name": "n"}, {"do": "run", "steps": "round"}]}})
@@ -249,9 +252,11 @@ func _events() -> void:
 		{"when": "object_used", "object": "gate"}.merged(mark.call("used")),
 		{"when": "item_used", "item": "blade"}.merged(mark.call("item")),
 		{"when": "item_picked_up", "item": 400}.merged(mark.call("picked")),
+		{"when": "put_on", "item": "blade"}.merged(mark.call("put_on")),
 		{"when": "key_pressed", "key": "sing"}.merged(mark.call("key")),
 		{"when": "key_pressed", "key": "dance"}.merged(mark.call("wrong"))]})
 	teller.on_loaded()
+	teller.on_equipped(ZeptarPlayer.Slot.RIGHT_HAND, 400, -1)
 	for i in 3:
 		teller.on_area_entered(17)
 	for i in 40:
@@ -267,9 +272,12 @@ func _events() -> void:
 	use.used_up = true
 	teller.on_item_used(use)
 	teller.on_item_picked_up(400)
+	teller.on_equipped(ZeptarPlayer.Slot.RIGHT_RESERVE, 400, -1)
+	teller.on_equipped(ZeptarPlayer.Slot.RIGHT_HAND, 400, 3)
+	teller.on_equipped(ZeptarPlayer.Slot.RIGHT_HAND, -1, 400)
 	teller.on_key_pressed("sing")
 	await _frames()
-	var marks := {"begun": 1, "once": 1, "hall": 3, "near": 1, "first": 1, "then": 2, "killed": 1, "used": 1, "item": 1, "picked": 1, "key": 1}
+	var marks := {"begun": 1, "once": 1, "hall": 3, "near": 1, "first": 1, "then": 2, "killed": 1, "used": 1, "item": 1, "picked": 1, "put_on": 1, "key": 1}
 	_check("events: %s" % teller.save.story.marks, teller.save.story.marks == marks)
 	_check("an item used in a story is kept", not use.used_up)
 	teller.on_loaded()

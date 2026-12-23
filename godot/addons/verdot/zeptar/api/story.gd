@@ -74,6 +74,10 @@ static func _attribute(name: String) -> int:
 	return ZeptarPlayer.Attribute.get(name.to_upper(), -1)
 
 
+static func _ailment(name: String) -> ZeptarPlayer.Ailment:
+	return ZeptarPlayer.Ailment[name.to_upper()]
+
+
 # ---- The steps ----
 
 func _do_flag(step: Dictionary, _about: About) -> void:
@@ -141,6 +145,26 @@ func _do_raise(step: Dictionary, _about: About) -> void:
 		player.raise(which, step.by)
 
 
+func _do_equip(step: Dictionary, _about: About) -> void:
+	if _knows_item(step.item):
+		player.equip(_thing(step.item))
+
+
+func _do_take_off(step: Dictionary, _about: About) -> void:
+	for slot: ZeptarPlayer.Slot in ZeptarPlayer.Slot.values():
+		var there: int = player.equipped(slot)
+		if there >= 0 and _is_item(there, step.item):
+			player.take_off(slot)
+
+
+func _do_afflict(step: Dictionary, _about: About) -> void:
+	player.afflict(_ailment(step.ailment), step.seconds, step.strength)
+
+
+func _do_cure(step: Dictionary, _about: About) -> void:
+	player.cure(_ailment(step.ailment))
+
+
 # ---- The conditions ----
 
 func _is_flag(one: Dictionary) -> bool:
@@ -154,3 +178,7 @@ func _is_in_area(one: Dictionary) -> bool:
 func _is_attribute(one: Dictionary) -> bool:
 	var which := _attribute(one.attribute)
 	return which >= 0 and player.attribute(which) >= one.at_least
+
+
+func _is_ailment(one: Dictionary) -> bool:
+	return player.ailment(_ailment(one.ailment)) >= maxi(one.at_least, 1)

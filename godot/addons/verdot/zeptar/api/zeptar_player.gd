@@ -11,6 +11,15 @@ enum Attribute { STRENGTH, SPEED, DEFENSE, BALANCE, SLASH, SMASH, PIERCE, SPIRIT
 enum Slot { RIGHT_RING, RIGHT_BRACELET, GLOVES, RIGHT_HAND, RIGHT_RESERVE, AMULET = 7, HELMET, ARMOR, BOOTS, LEFT_RING = 13,
 	LEFT_BRACELET, LEFT_HAND = 16, LEFT_RESERVE }
 
+enum Hand { RIGHT, LEFT }
+
+## What ails the player for a time, then what helps them. Poison has a strength of 1 to 3; paralysis 1, no walking, or 2, no turning, magic or
+## menu either; a torch 1 or 2. UNSEALED is magic in spite of what is worn that forbids it.
+enum Ailment { POISON, PARALYSIS, DARKNESS, SLOWNESS, CURSE, TORCH, CREATURES_HALTED, FIRE_WARD, POISON_WARD, ATTACK_BOOST, LIGHT, ACID_WARD,
+	UNSEALED }
+
+const ANY_SLOT := -1
+
 ## 0 kills
 var hp: int:
 	get:
@@ -99,6 +108,46 @@ func worn() -> Array[int]:
 		if slot != Slot.RIGHT_RESERVE and slot != Slot.LEFT_RESERVE and equipped(slot) >= 0:
 			out.append(equipped(slot))
 	return out
+
+
+## Whether it is worn or in hand: an item's number, or its name
+func is_wearing(item: Variant) -> bool:
+	return (GameLink.number("item_number", [item]) if item is String else item) in worn()
+
+
+## Puts on, or takes in hand, something the player has, by the equipment screen's rules: a suit of armour takes the gloves and boots off, a weapon
+## for two hands the shield. Without a slot it goes where it belongs, an empty place first; a weapon in the hand. False: they have none, or it is broken.
+func equip(item: Variant, slot := ANY_SLOT) -> bool:
+	return GameLink.yes("player_equip", [item, slot])
+
+
+func take_off(slot: Slot) -> void:
+	GameLink.ask("player_take_off", [slot])
+
+
+## Takes a magic in a hand, whether or not its ring has it: a number, "my-mod/frost", or -1 for none. False: there is no ring on that hand.
+## Another ring there puts it away again.
+func hold_magic(magic: Variant, hand := Hand.RIGHT) -> bool:
+	return GameLink.yes("player_hold_magic", [hand, magic])
+
+
+## Its strength, 0 when the player does not have it
+func ailment(which: Ailment) -> int:
+	return GameLink.number("player_ailment", [which])
+
+
+## How long it lasts yet
+func ailment_seconds(which: Ailment) -> float:
+	return GameLink.number("player_ailment_left_ms", [which]) / 1000.0
+
+
+## Gives it, in place of what there was of it; nothing that is worn keeps it off. 3000 seconds are the most.
+func afflict(which: Ailment, seconds: float, strength := 1) -> void:
+	GameLink.ask("player_afflict", [which, clampi(roundi(seconds * 1000.0), 1, 3_000_000), clampi(strength, 1, 3)])
+
+
+func cure(which: Ailment) -> void:
+	GameLink.ask("player_cure", [which])
 
 
 ## An attribute as it is now, with what is worn

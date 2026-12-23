@@ -59,6 +59,11 @@ func on_object_used(_object: ZeptarObject) -> void:
 	pass
 
 
+## Something was put on or taken in hand, `item`, in place of `before`; -1 nothing. Also after a load, for each thing that is on
+func on_equipped(_slot: ZeptarPlayer.Slot, _item: int, _before: int) -> void:
+	pass
+
+
 ## The player pressed a key of the mod's (its mod.json's "keys") in play
 func on_key_pressed(_key: String) -> void:
 	pass

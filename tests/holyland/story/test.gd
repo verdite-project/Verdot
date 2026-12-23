@@ -67,6 +67,7 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"player_hp": return 30
 		"player_max_hp": return 100
 		"player_worn": return "tale/ring,23"
+		"ailment_left": return 1500 if a == HolylandPlayer.Ailment.CURSE else 0
 		"player_position": return Vector3.ZERO
 		"story": return _story_flags.get("%s %s %s" % [a, b, c], 0)
 		"set_story": _story_flags["%s %s %s" % [a, b, c if a == "map" else null]] = d if a == "map" else c
@@ -156,7 +157,7 @@ func _steps() -> void:
 		{"do": "map_flag", "flag": 5, "map": 2}, {"do": "map_flag", "flag": 6}, {"do": "sound", "sound": 9}, {"do": "sound", "sound": 9, "bank": "menu"},
 		{"do": "play", "file": "a.ogg"}, {"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
 		{"do": "run_script", "script": 31}, {"do": "face_player"}, {"do": "face_player", "creature": "kind 107"}, {"do": "walk", "seconds": 0.05}.merged(here), {"do": "hurt", "by": 5},
-		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "picture", "name": "map", "file": "ui/map.png"}, {"do": "picture", "name": "map"}, {"do": "hud"}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
+		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "equip", "item": "herb"}, {"do": "equip", "item": "nothing"}, {"do": "take_off", "item": 23}, {"do": "afflict", "ailment": "curse", "seconds": 1.5}, {"do": "cure", "ailment": "magic_seal"}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "picture", "name": "map", "file": "ui/map.png"}, {"do": "picture", "name": "map"}, {"do": "hud"}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
 		{"do": "warp", "map": 0, "heading": 90}.merged(here), {"do": "mark", "name": "end"}]}]})
 	var used := HolylandTalk.new()
 	used.enemy = HolylandEnemy.new(7)
@@ -171,7 +172,7 @@ func _steps() -> void:
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4! 4.0", "player_gain_experience 5", "teach_magic 12", "launch_magic tale/frost", "play_sound common 9 100", "play_sound menu 9 100",
 			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
-			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "show_picture tale map ui/map.png", "hide_picture tale map", "show_hud true", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
+			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "equip tale/herb", "take_off 23", "afflict 3 1500", "cure 5", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "show_picture tale map ui/map.png", "hide_picture tale map", "show_hud true", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted[i] if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
@@ -186,7 +187,7 @@ func _conditions() -> void:
 		"in_map": [{"map": 0}, {"map": 1}], "open": [{"object": 9}, {"object": 10}], "alive": [{"creature": 48}, {"creature": "kind 107"}],
 		"level": [{"at_least": 4}, {"at_least": 5}], "attribute": [{"attribute": "strength", "at_least": 14}, {"attribute": "strength", "at_least": 15}],
 		"has": [{"item": "herb"}, {"item": "herb", "count": 2}], "setting": [{"setting": "s", "value": 2}, {"setting": "s"}],
-		"hp_below": [{"percent": 31}, {"percent": 30}], "on_ground": [{}, {}], "has_mp": [{"at_least": 0}, {"at_least": 1}], "chance": [{"percent": 100}, {"percent": 0}],
+		"hp_below": [{"percent": 31}, {"percent": 30}], "ailment": [{"ailment": "curse"}, {"ailment": "poison"}], "on_ground": [{}, {}], "has_mp": [{"at_least": 0}, {"at_least": 1}], "chance": [{"percent": 100}, {"percent": 0}],
 		"marked": [{"name": "tried"}, {"name": "tried", "at_least": 2}], "quest": [{"quest": "q", "stage": "a"}, {"quest": "q", "stage": "b"}]}
 	_check("every condition is tried", tried.has_all(Words.CONDITIONS.keys()))
 	var steps := [{"do": "mark", "name": "tried"}, {"do": "quest", "quest": "q", "stage": "a"}]
@@ -211,10 +212,13 @@ func _events() -> void:
 		{"when": "creature_killed", "creature": "kind 107"}.merged(mark.call("killed")), {"when": "creature_killed", "creature": 48}.merged(mark.call("wrong")),
 		{"when": "object_used", "object": 9, "stays_shut": true}.merged(mark.call("shut")), {"when": "object_used", "object": 10}.merged(mark.call("used")),
 		{"when": "item_used", "item": "herb", "used_up": true}.merged(mark.call("item")), {"when": "item_picked_up", "item": 23}.merged(mark.call("picked")),
-		{"when": "magic_cast", "magic": "frost"}.merged(mark.call("magic")), {"when": "key_pressed", "key": "sing"}.merged(mark.call("key"))]})
+		{"when": "magic_cast", "magic": "frost"}.merged(mark.call("magic")), {"when": "put_on", "item": "ring"}.merged(mark.call("put_on")), {"when": "key_pressed", "key": "sing"}.merged(mark.call("key"))]})
 	teller.on_loaded()
+	teller.on_equipped(HolylandPlayer.Slot.RING, "tale/ring", "")
 	teller.on_map_entered(0)
 	await _frames(teller, 1.0)
+	teller.on_equipped(HolylandPlayer.Slot.RING, "tale/ring", "23")
+	teller.on_equipped(HolylandPlayer.Slot.RING, "", "tale/ring")
 	teller.on_enemy_killed(HolylandEnemy.new(8))
 	for row: int in [9, 10]:
 		var use := HolylandObjectUse.new()
@@ -230,7 +234,7 @@ func _events() -> void:
 	teller.on_key_pressed("sing")
 	await _frames()
 	_check("events: %s" % teller.save.story.marks,
-			teller.save.story.marks == {"map": 1, "near": 1, "killed": 1, "shut": 1, "used": 1, "item": 1, "picked": 1, "magic": 1, "key": 1})
+			teller.save.story.marks == {"map": 1, "near": 1, "killed": 1, "shut": 1, "used": 1, "item": 1, "picked": 1, "magic": 1, "put_on": 1, "key": 1})
 
 
 # Steps go on in the map a warp leads to, and a wait over one; not over a load

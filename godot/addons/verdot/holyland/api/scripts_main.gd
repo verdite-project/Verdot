@@ -31,6 +31,7 @@ var _magic_hit := [] # [enemy handle, the magic's name] of the magic hit told la
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _gear := "" # what is in each slot, as told last (player_gear)
 var _is_just_loaded := false # a game was begun or loaded, and no frame of it was told yet
 var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
 var _talking := false # it has it
@@ -371,6 +372,7 @@ func _frame(seconds: float) -> void:
 		if waiting.seconds <= 0.0:
 			_waits.erase(waiting)
 			waiting.done.emit()
+	_compare_gear()
 	_tell(_behaviours.filter(_in_play), "on_frame", [seconds])
 	_tell(_creatures.values(), "on_frame", [seconds])
 	_open_talk()
@@ -381,7 +383,35 @@ func _loaded() -> void:
 	_forget_talks()
 	host.call("clear_texts")
 	host.call("player_moves_as_before")
+	_gear = "" # (all that is on is told once more)
+	for item: HolylandItemBehavior in _of_item.values():
+		item.is_worn = false
 	_tell(_behaviours, "on_loaded", [])
+
+
+# What is worn and in hand now, against what was told
+func _compare_gear() -> void:
+	var now: String = host.call("player_gear")
+	if now == _gear:
+		return
+	var there := now.split_floats(",")
+	var before := _gear.split_floats(",")
+	_gear = now
+	for slot in there.size():
+		var item := int(there[slot])
+		var last := int(before[slot]) if slot < before.size() else -1
+		if item == last:
+			continue
+		_wear(last, false)
+		_wear(item, true)
+		_tell(_mod_behaviours(), "on_equipped", [slot, _name_of(item) if item >= 0 else "", _name_of(last) if last >= 0 else ""])
+
+
+func _wear(number: int, is_worn: bool) -> void:
+	if _of_item.has(number):
+		var one: HolylandItemBehavior = _of_item[number]
+		one.is_worn = is_worn
+		_tell([one], "on_put_on" if is_worn else "on_taken_off", [])
 
 
 func _item_used(number: int) -> void:

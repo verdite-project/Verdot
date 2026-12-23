@@ -74,6 +74,11 @@ func on_magic_casting(_cast: HolylandCast) -> void:
 	pass
 
 
+## Something was put on or taken in hand, `item`, in place of `before`; "" nothing. Also after a load, for each thing that is on
+func on_equipped(_slot: HolylandPlayer.Slot, _item: String, _before: String) -> void:
+	pass
+
+
 ## The player pressed a key of the mod's (its mod.json's "keys") in play
 func on_key_pressed(_key: String) -> void:
 	pass

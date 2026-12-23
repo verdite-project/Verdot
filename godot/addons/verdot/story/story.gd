@@ -219,6 +219,11 @@ func _item_title(_given: Variant) -> String:
 	return ""
 
 
+# The number of one of the game's ailments by its name in the words
+func _ailment(_name: String) -> int:
+	return 0
+
+
 # What the player pays with in a shop: whether there is such a thing, how much they have, what it is called, how much more they
 # can have, and more or less of it
 func _has_purse(shop: Dictionary) -> bool:
@@ -340,6 +345,19 @@ func _do_spend_mp(step: Dictionary, _about: About) -> void:
 
 func _do_pace(step: Dictionary, _about: About) -> void:
 	player.pace = step.percent / 100.0
+
+
+func _do_equip(step: Dictionary, _about: About) -> void:
+	if _knows_item(step.item):
+		player.equip(_thing(step.item))
+
+
+func _do_afflict(step: Dictionary, _about: About) -> void:
+	player.afflict(_ailment(step.ailment), step.seconds)
+
+
+func _do_cure(step: Dictionary, _about: About) -> void:
+	player.cure(_ailment(step.ailment))
 
 
 func _do_push(step: Dictionary, _about: About) -> void:
@@ -538,6 +556,10 @@ func _is_has(one: Dictionary) -> bool:
 
 func _is_wears(one: Dictionary) -> bool:
 	return Array(player.worn()).any(func(item: Variant) -> bool: return _is_item(item, one.item))
+
+
+func _is_ailment(one: Dictionary) -> bool:
+	return player.ailment(_ailment(one.ailment)) >= maxi(one.get("at_least", 1), 1)
 
 
 func _is_alive(one: Dictionary) -> bool:

@@ -123,6 +123,10 @@ func _object(given: int, about: About) -> HolylandObject:
 	return object if object != null and object.here else null
 
 
+func _ailment(name: String) -> int:
+	return HolylandPlayer.Ailment[name.to_upper()]
+
+
 # ---- The steps ----
 
 func _do_gold(step: Dictionary, _about: About) -> void:
@@ -131,6 +135,11 @@ func _do_gold(step: Dictionary, _about: About) -> void:
 
 func _do_experience(step: Dictionary, _about: About) -> void:
 	player.gain_experience(step.by)
+
+
+func _do_take_off(step: Dictionary, _about: About) -> void:
+	if _knows_item(step.item):
+		player.take_off(_thing(step.item))
 
 
 func _do_teach(step: Dictionary, _about: About) -> void:

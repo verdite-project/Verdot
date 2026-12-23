@@ -8,6 +8,7 @@ extends "../../story/story_words.gd"
 
 const SCREEN := "screen"
 const BANK := "bank"
+const AILMENT := "ailment" # by name, "poison"
 const ANY := -1 # of a map: whichever the player is in; of an object: the one the event is about
 
 ## "when" of an event. `one`: only the first whose conditions hold happens, so what someone says later stands under what they say first.
@@ -20,6 +21,7 @@ const EVENTS := {
 	"object_used": {"about": "object", "one": true, "fields": {"object": [NUMBER, REQUIRED], "stays_shut": [YES, false]}},
 	"item_used": {"about": "item", "one": true, "fields": {"item": [ITEM, REQUIRED], "used_up": [YES, false]}},
 	"item_picked_up": {"about": "item", "one": false, "fields": {"item": [ITEM, REQUIRED]}},
+	"put_on": {"about": "item", "one": false, "fields": {"item": [ITEM, REQUIRED]}},
 	"magic_cast": {"about": "magic", "one": false, "fields": {"magic": [MAGIC, REQUIRED]}},
 	"key_pressed": {"about": "", "one": true, "fields": {"key": [NAME, REQUIRED]}},
 }
@@ -40,6 +42,10 @@ const STEPS := {
 	"raise": {"attribute": [ATTRIBUTE, REQUIRED], "by": [NUMBER, 1]},
 	"heal": {"hp": [NUMBER, 0], "mp": [NUMBER, 0]},
 	"hurt_player": {"by": [NUMBER, REQUIRED]},
+	"equip": {"item": [ITEM, REQUIRED]},
+	"take_off": {"item": [ITEM, REQUIRED]},
+	"afflict": {"ailment": [AILMENT, REQUIRED], "seconds": [REAL, 60.0]},
+	"cure": {"ailment": [AILMENT, REQUIRED]},
 	"spend_mp": {"by": [NUMBER, REQUIRED]},
 	"pace": {"percent": [NUMBER, 100]},
 	"push": {"ahead": [REAL, 0.0], "up": [REAL, 0.0]},
@@ -81,6 +87,7 @@ const CONDITIONS := {
 	"setting": {"setting": [NAME, REQUIRED], "value": [NUMBER, 1]},
 	"level": {"at_least": [NUMBER, REQUIRED]},
 	"attribute": {"attribute": [ATTRIBUTE, REQUIRED], "at_least": [NUMBER, REQUIRED]},
+	"ailment": {"ailment": [AILMENT, REQUIRED]},
 	"hp_below": {"percent": [NUMBER, REQUIRED]},
 	"has_mp": {"at_least": [NUMBER, REQUIRED]},
 	"on_ground": {},
@@ -92,8 +99,9 @@ const FIGHTING: Array[String] = ["never", "when_hurt", "when_near"]
 const ATTRIBUTES: Array[String] = ["hp", "mp", "strength", "magic"]
 const SCREENS: Array[String] = ["trade", "smith", "save"]
 const BANKS: Array[String] = ["common", "map", "menu"]
+const AILMENTS: Array[String] = ["poison", "paralysis", "darkness", "curse", "slowness", "magic_seal"]
 ## The kinds of fields that are one of some words
-const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING, ATTRIBUTE: ATTRIBUTES, SCREEN: SCREENS, BANK: BANKS}
+const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING, ATTRIBUTE: ATTRIBUTES, SCREEN: SCREENS, BANK: BANKS, AILMENT: AILMENTS}
 ## Creatures of the mod's own kinds that think ("thinks" in content.json). Of the entries for one the first whose conditions hold says
 ## what it does; with none it is as its script has it, or stands.
 const PERSON := {"creature": [CREATURE, REQUIRED], "map": [MAP, ANY], "if": [CONDITIONS_LIST, []], "does": [DOES, "stand"], "path": [PLACES, []],

@@ -4,10 +4,12 @@ extends RefCounted
 
 const GameLink := preload("game_link.gd")
 
-## Where worn things go
 const MOST_GOLD := 999999
 
-enum Slot { SHIELD, HELM, ARMOR, GAUNTLETS, BOOTS, RING, BRACELET, AMULET }
+## Where worn things go, and the weapon in hand
+enum Slot { SHIELD, HELM, ARMOR, GAUNTLETS, BOOTS, RING, BRACELET, AMULET, WEAPON }
+
+enum Ailment { POISON, PARALYSIS, DARKNESS, CURSE, SLOWNESS, MAGIC_SEAL }
 
 var hp: int:
 	get:
@@ -110,13 +112,43 @@ func gain_experience(amount: int) -> void:
 
 ## The item worn in a Slot, by name; "" none
 func equipped(slot: Slot) -> String:
-	return GameLink.text("player_equipped", [slot])
+	return weapon() if slot == Slot.WEAPON else GameLink.text("player_equipped", [slot])
 
 
 ## Takes a carried weapon in hand, or puts a carried shield, armour or ring on, as the equipment screen does. False when it is neither or not
 ## carried.
 func equip(item: Variant) -> bool:
 	return GameLink.yes("equip", [HolylandGame.item_name(item)])
+
+
+## Takes off what is worn, or puts away the weapon in hand. False when it is neither.
+func take_off(item: Variant) -> bool:
+	return GameLink.yes("take_off", [HolylandGame.item_name(item)])
+
+
+## Whether it is worn or in hand
+func is_wearing(item: Variant) -> bool:
+	var name := HolylandGame.item_name(item)
+	return name in worn() or name == weapon()
+
+
+## Whether the player has it
+func ailment(which: Ailment) -> int:
+	return int(ailment_seconds(which) > 0.0)
+
+
+## How long it lasts yet, 0 when they do not have it
+func ailment_seconds(which: Ailment) -> float:
+	return GameLink.number("ailment_left", [which]) / 1000.0
+
+
+## Gives it, in place of what there was of it; no defence and no ward keeps it off. 2000 seconds are the most.
+func afflict(which: Ailment, seconds: float) -> void:
+	GameLink.ask("afflict", [which, clampi(roundi(seconds * 1000.0), 1, 2_000_000)])
+
+
+func cure(which: Ailment) -> void:
+	GameLink.ask("cure", [which])
 
 
 ## Uses a carried item at the next frame, as from the menu; the mods' scripts are told of it. False when it is not carried.

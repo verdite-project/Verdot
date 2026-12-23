@@ -8,6 +8,7 @@ const Words := preload("story_words.gd")
 
 var _story: Story
 var _people := People.new()
+var _is_loading := false # until the first frame: what is on then was put on before
 
 
 ## (once it has its game, player, save and mod)
@@ -17,10 +18,12 @@ func set_file(file: StoryFile) -> void:
 
 func on_loaded() -> void:
 	_people.forget()
+	_is_loading = true
 	_story.loaded()
 
 
 func on_frame(seconds: float) -> void:
+	_is_loading = false
 	_story.frame(seconds)
 
 
@@ -67,6 +70,11 @@ func on_item_using(use: HolylandUse) -> void:
 
 func on_item_picked_up(item: String) -> void:
 	_story.happens_with("item_picked_up", item)
+
+
+func on_equipped(_slot: HolylandPlayer.Slot, item: String, _before: String) -> void:
+	if item != "" and not _is_loading:
+		_story.happens_with("put_on", item)
 
 
 func on_magic_cast(magic: String) -> void:

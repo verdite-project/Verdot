@@ -76,6 +76,12 @@ func magic_name(magic: Variant) -> String:
 	return GameLink.text("magic_name", [magic])
 
 
+## Shows a magic that the player has in a hand ("my-mod/frost", or 0 to 17), let go at a place and flying in a direction. It strikes walls and
+## hurts nobody. False when neither hand has it (its pictures are not loaded then) or there is no room for more.
+func show_magic(magic: Variant, at: Vector3, toward := Vector3.FORWARD) -> bool:
+	return GameLink.yes("show_magic", [magic, at, toward])
+
+
 ## The number at this start of a magic a mod adds ("my-mod/frost"), -1 when there is none
 func magic_number(name: String) -> int:
 	var answer: Variant = GameLink.ask("magic_number", [name])

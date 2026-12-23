@@ -108,6 +108,18 @@ func _do_remove(step: Dictionary, about: About) -> void:
 		object.remove()
 
 
+func _do_move(step: Dictionary, about: About) -> void:
+	var object := _object(step.object, about)
+	if object != null:
+		await object.move_to(_place(step.position), step.seconds)
+
+
+func _do_show(step: Dictionary, about: About) -> void:
+	var object := _object(step.object, about)
+	if object != null:
+		object.shown = step.shown
+
+
 func _do_spawn(step: Dictionary, _about: About) -> void:
 	game.spawn(_thing(step.creature), null if step.position.is_empty() else _place(step.position))
 

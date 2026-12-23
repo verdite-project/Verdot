@@ -7,6 +7,7 @@ const ERRORS_OFF := 5
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log
 const NO_AREA := -1
 const BUTTONS: Array[String] = ["up", "down", "left", "right", "accept", "back"] # (as the game numbers them)
+const Glides := preload("../../story/glides.gd")
 const StoryFile := preload("../../story/story_file.gd")
 const StoryTeller := preload("story_teller.gd")
 
@@ -32,6 +33,7 @@ var _area := NO_AREA
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _glides := Glides.new()
 var _asked := {} # page -> the Asked waiting for its answer
 var _button: Asked # the one waiting for a button; null
 var _shots: Array[ZeptarShot] = [] # those in flight, of magic with a behaviour
@@ -159,6 +161,7 @@ func save_json() -> String:
 ## What save_json gave when the save was made ("": a new game). What was known of the game before is forgotten.
 func load_json(text: String) -> void:
 	_waits.clear()
+	_glides.forget()
 	_asked.clear()
 	_button = null
 	_of_creature.clear()
@@ -210,6 +213,11 @@ func wait(seconds: float) -> Signal:
 	return waiting.done
 
 
+## Moves an object to a place in so many seconds (ZeptarObject.move_to)
+func glide(object: ZeptarObject, to: Vector3, turned: Variant, seconds: float) -> Signal:
+	return _glides.begin(object, to, turned, seconds)
+
+
 ## The signal of a page's answer
 func answer_of(page: int) -> Signal:
 	_asked[page] = Asked.new()
@@ -235,6 +243,7 @@ func _button_pressed(button: int) -> void:
 
 func _drop_behaviours() -> void:
 	_waits.clear()
+	_glides.forget()
 	_asked.clear()
 	_shots.clear()
 	_button = null
@@ -361,6 +370,7 @@ func _frame(seconds: float) -> void:
 		if waiting.seconds <= 0.0 and waiting in _waits:
 			_waits.erase(waiting)
 			waiting.done.emit()
+	_glides.frame(seconds)
 	_tell(_of_mod, "on_frame", [seconds])
 	_tell(_of_item.values(), "on_frame", [seconds])
 	_tell(_of_magic.values(), "on_frame", [seconds])

@@ -1,4 +1,4 @@
-## The 256 colours pixels are drawn with, the PlayStation's way: the first is see-through, the others are 15-bit. The box of
+## The colours pixels are drawn with, 256 unless fewer are asked for, the PlayStation's way: the first is see-through, the others are 15-bit. The box of
 ## colours that is widest for how much it is used is cut in two, until there are enough.
 @tool
 extends RefCounted
@@ -7,24 +7,24 @@ const COUNT := 256
 const HOLE := -1
 
 var numbers := PackedByteArray() # into the palette, one for each pixel
-var palette := PackedByteArray() # COUNT 16-bit colours
+var palette := PackedByteArray() # 16-bit colours
 
 
 ## Pixels as words_of() gives them
-func _init(words: PackedInt32Array) -> void:
+func _init(words: PackedInt32Array, most := COUNT) -> void:
 	var used := {} # colour -> how many pixels
 	for word in words:
 		if word != HOLE:
 			used[word] = used.get(word, 0) + 1
 	var boxes := [used.keys()]
 	var worths := [_worth(boxes[0], used)]
-	while boxes.size() < COUNT - 1 and worths.max() > 0.0:
+	while boxes.size() < most - 1 and worths.max() > 0.0:
 		var widest := worths.find(worths.max())
 		boxes.append(_cut(boxes[widest], used))
 		worths[widest] = _worth(boxes[widest], used)
 		worths.append(_worth(boxes[-1], used))
 	var number_of := {HOLE: 0}
-	palette.resize(COUNT * 2)
+	palette.resize(most * 2)
 	for i in boxes.size():
 		var sum := Vector3.ZERO
 		var count := 0

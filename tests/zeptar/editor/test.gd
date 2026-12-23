@@ -366,6 +366,13 @@ func _own_area(dock: Dock) -> void:
 			and not _has_setting(of_the_disc, "map_file") and _has_setting(of_the_disc, "events_off") and not _has_setting(area, "events_off"))
 	of_the_disc.free()
 	area.title = "MADE UP HALL"
+	var picture := Image.create_empty(300, 200, false, Image.FORMAT_RGB8)
+	picture.fill_rect(Rect2i(100, 50, 100, 100), Color.ORANGE)
+	picture.save_png("res://title.png")
+	area.title_file = "res://title.png"
+	area.light_colour = Color(1.0, 0.25, 0.25)
+	area.brightness = 2.0
+	area.sight = 0.5
 	var floor := start.position
 	var chest := dock.add_record(area, _choice(dock, "Object: Object 0"), floor + Vector3(1, 0, -3))
 	var sword := dock.add_record(area, _choice(dock, "Item: SHORT SWORD (0)"), floor + Vector3(-1, 0, -3))
@@ -378,6 +385,10 @@ func _own_area(dock: Dock) -> void:
 	var json := AreaChanges.read(ModFiles.area_file(7))
 	_check("  and all is in the mod", json.new_area.map_file == MAP and json.names.areas == {"7": "MADE UP HALL"} and json.added.objects[0].type == 0.0
 			and json.added.creatures[0].size() == 2 and json.added.items[0].item == 0.0 and json.changed.creature_types.values()[0].from_area == 1.0)
+	_check("  its light", json.new_area.light_percent == [200.0, 50.0, 50.0] and json.new_area.sight_percent == 50.0)
+	var title := FileAccess.get_file_as_bytes(ModFiles.folder() + "/files/COM/FDAT.T/0070.bin")
+	_check("  its title picture, black but for the middle", title.size() == 0x8000 + 128 + 16 and title.decode_u16(0) == 560 and title[64] == title[65]
+			and title[64 + 128 * 128 + 64] != title[64]) # (a last row and the end after the first 32 KB)
 	_check("  with its map", [71, 74, 75, 76].all(func(member: int) -> bool:
 			return FileAccess.file_exists(ModFiles.folder() + "/files/COM/FDAT.T/%04d.bin" % member)))
 	var again := AreaChanges.scene_of(7, json)

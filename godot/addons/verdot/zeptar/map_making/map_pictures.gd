@@ -4,14 +4,13 @@
 extends RefCounted
 
 const Colours := preload("../models/colours.gd")
+const ImageFile := preload("image_file.gd")
 const TextureSheet := preload("../models/texture_sheet.gd")
 const SHEET := 256 # pixels
 const SHEETS := 4
 const SHEETS_AT := Vector2i(320, 0) # in the video memory, whose pixels are two of a picture's
 const PALETTES_AT := 480            # the rows of its video memory a map of the disc's has its palettes in
 const PALETTES := 14
-const RUN := 0x8000 # bytes the game reads of the file at a time
-const HEADER := 16  # bytes, of an image in the file
 const SMALLER := 0.9 # a step
 const LEAST_SIDE := 2
 
@@ -32,7 +31,7 @@ func _init(materials: Array[BaseMaterial3D]) -> void:
 		pictures.append(picture)
 	while not _place(pictures):
 		shrunk *= SMALLER
-	var out := StreamPeerBuffer.new()
+	var out := ImageFile.new()
 	var groups := _grouped(pictures)
 	_palettes.resize(pictures.size())
 	for number in groups.size():
@@ -43,17 +42,14 @@ func _init(materials: Array[BaseMaterial3D]) -> void:
 			words.append_array(Colours.words_of(pictures[i]))
 			_palettes[i] = number
 		var colours := Colours.new(words)
-		_put(out, Rect2i(0, PALETTES_AT + number, Colours.COUNT, 1), colours.palette)
+		out.add(Rect2i(0, PALETTES_AT + number, Colours.COUNT, 1), colours.palette)
 		var at := 0
 		for i: int in groups[number]:
 			var place := _places[i]
 			var pixels := colours.numbers.slice(at, at + place.get_area())
 			at += place.get_area()
-			_put(out, Rect2i(SHEETS_AT.x + place.position.x / 2, SHEETS_AT.y + place.position.y, place.size.x / 2, place.size.y), pixels)
-	_fill_run(out, HEADER)
-	for i in HEADER / 2:
-		out.put_u16(0xFFFF) # (the last)
-	bytes = out.data_array
+			out.add(Rect2i(SHEETS_AT.x + place.position.x / 2, SHEETS_AT.y + place.position.y, place.size.x / 2, place.size.y), pixels)
+	bytes = out.finished()
 
 
 ## Where in its sheet a material's `uv` (0 to 1) is
@@ -124,21 +120,3 @@ static func _grouped(pictures: Array[Image]) -> Array:
 		groups[best[1]].mean = groups[best[1]].mean.lerp(gone.mean, float(gone.colours) / (gone.colours + groups[best[1]].colours))
 		groups[best[1]].colours += gone.colours
 	return groups.map(func(group: Dictionary) -> Array: return group.pictures)
-
-
-# An image of the file: its place twice, then its rows. What would lie across two runs begins with the next one.
-static func _put(out: StreamPeerBuffer, place: Rect2i, pixels: PackedByteArray) -> void:
-	_fill_run(out, HEADER)
-	for i in 2:
-		for word: int in [place.position.x, place.position.y, place.size.x, place.size.y]:
-			out.put_u16(word)
-	var row := place.size.x * 2
-	for y in place.size.y:
-		_fill_run(out, row)
-		out.put_data(pixels.slice(y * row, (y + 1) * row))
-
-
-static func _fill_run(out: StreamPeerBuffer, needed: int) -> void:
-	if RUN - out.get_position() % RUN < needed:
-		while out.get_position() % RUN != 0:
-			out.put_u8(0)

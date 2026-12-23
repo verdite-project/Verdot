@@ -12,10 +12,12 @@ const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
 const HELD := "held"
+const TitleFile := preload("../map_making/title_file.gd")
+const AREA_MEMBERS := 10
 const VERSION := 4 # of what is made from the files: a new one makes them all again
 
 
-## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file", a new area's "map_file"); what is wrong or not as in the file goes in `notes`.
+## Makes what the mod's changes ask for (a record's "model_file", "held_file" and "icon_file", a new area's "map_file" and "title_file"); what is wrong or not as in the file goes in `notes`.
 static func update(notes: PackedStringArray) -> void:
 	var before := _read(ModFiles.folder().path_join(LIST))
 	var wanted := _wanted()
@@ -49,6 +51,8 @@ static func all_of(file: String) -> PackedStringArray:
 	if file.begins_with(HELD):
 		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
+	if file.begins_with(AREAS) and int(file.get_file().get_basename()) % AREA_MEMBERS == 0:
+		return [file] # (a title)
 	if file.begins_with(AREAS):
 		after = [0, 3, 4, 5] # (Zeptar has the lists between them)
 	elif file.begins_with(OBJECTS):
@@ -79,6 +83,10 @@ static func _model_of(kind: Dictionary) -> Callable:
 	return func(path: String) -> RefCounted: return ModelFile.new(path, kind)
 
 
+static func _title(path: String) -> RefCounted:
+	return TitleFile.new(path)
+
+
 static func _icon(path: String) -> RefCounted:
 	return IconFile.new(path)
 
@@ -88,7 +96,6 @@ static func _wanted() -> Dictionary:
 	const ITEM_MEMBERS := 2
 	const OBJECT_MEMBERS := 3
 	const CREATURE_MEMBERS := 5
-	const AREA_MEMBERS := 10
 	var out := {}
 	var shared: Dictionary = _read(ModFiles.area_file(ModFiles.SHARED)).get("changed", {})
 	var items: Dictionary = shared.get("item_types", {})
@@ -111,6 +118,9 @@ static func _wanted() -> Dictionary:
 		var map: String = changes.get("new_area", {}).get("map_file", "")
 		if map != "":
 			out["%s/%04d.bin" % [AREAS, area * AREA_MEMBERS + 1]] = {"source": map, "read": MapFile.of}
+		var title: String = changes.get("new_area", {}).get("title_file", "")
+		if title != "":
+			out["%s/%04d.bin" % [AREAS, area * AREA_MEMBERS]] = {"source": title, "read": _title}
 		var types: Dictionary = changes.get("changed", {}).get("creature_types", {})
 		for type: String in types:
 			if types[type].has("model_file"):

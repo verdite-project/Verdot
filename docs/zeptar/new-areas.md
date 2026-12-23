@@ -6,7 +6,8 @@ A mod can add up to ten areas to the game, each with a map you make in Blender o
 2. In the Verdot dock, press **New Area...** and choose it. The area opens with a node called Start on its floor.
 3. Move Start to where the player comes in, and turn it as you would a camera.
 4. Add creatures, objects and items from the dock. **Add Creature From Area...** borrows one from the game.
-5. Select the area's root node to change its name, light, sounds and music in the Inspector.
+5. Select the area's root node to change its name, light, sounds and music in the Inspector. Light Colour, Brightness and
+   Sight change the light you chose; Title File is a square picture on black that shows as the player comes in, in 16 colours.
 6. Save, then press **Play Here**.
 
 When you change the `.glb` file, save the area again: the map is made again from it.

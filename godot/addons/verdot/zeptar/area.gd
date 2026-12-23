@@ -25,6 +25,10 @@ var events_off := 0
 		map_file = file
 		_show_map()
 @export_enum("Tower:tower", "Cave:cave", "Fire:fire") var light := "tower"
+@export_color_no_alpha var light_colour := Color.WHITE ## What the light is multiplied by: white leaves it as it is
+@export_range(0.0, 4.0, 0.05) var brightness := 1.0 ## How bright the light is; 1 is as in the game's own areas
+@export_range(0.25, 4.0, 0.05) var sight := 1.0 ## How far one sees before the dark; 1 is as in the game's own areas
+@export_file("*.png", "*.jpg", "*.webp") var title_file := "" ## Shown over the area as the player comes in: square, on black
 @export var sounds := 17 ## The disc's area whose sounds it has
 @export var music := 17  ## The disc's area whose music it has
 
@@ -63,6 +67,13 @@ func distance_along(from: Vector3, direction: Vector3) -> float:
 ## "new_area" of the mod's file (Zeptar's docs/MODS.md), and back
 func own_settings() -> Dictionary:
 	var out := {"map_file": map_file, "light": light, "sounds": sounds, "music": music}
+	var percent := _light_percent()
+	if percent != [100, 100, 100]:
+		out["light_percent"] = percent
+	if roundi(sight * 100) != 100:
+		out["sight_percent"] = roundi(sight * 100)
+	if title_file != "":
+		out["title_file"] = title_file
 	var start := get_node_or_null(START) as Node3D
 	if start != null:
 		out["start"] = {"position": Space.position_to_game(start.position), "heading": Space.heading_to_game(start.basis)}
@@ -74,6 +85,11 @@ func take_own(changes: Dictionary) -> void:
 	own = true
 	title = changes.get("names", {}).get("areas", {}).get(str(number), "")
 	light = settings.get("light", light)
+	var percent: Array = settings.get("light_percent", [100, 100, 100])
+	brightness = maxf(percent.max(), 1.0) / 100.0
+	light_colour = Color(percent[0] / 100.0 / brightness, percent[1] / 100.0 / brightness, percent[2] / 100.0 / brightness)
+	sight = settings.get("sight_percent", 100) / 100.0
+	title_file = settings.get("title_file", "")
 	sounds = int(settings.get("sounds", sounds))
 	music = int(settings.get("music", music))
 	map_file = settings.get("map_file", "")
@@ -85,6 +101,11 @@ func take_own(changes: Dictionary) -> void:
 		start.rotation = Space.heading_to_godot(settings.start.heading)
 		add_child(start)
 		start.owner = self
+
+
+# Of the game's light: red, green and blue
+func _light_percent() -> Array:
+	return [light_colour.r, light_colour.g, light_colour.b].map(func(part: float) -> int: return clampi(roundi(part * brightness * 100), 0, 400))
 
 
 ## Every record's node, wherever in the scene it was put
@@ -205,7 +226,7 @@ static func _walked_mesh(ground: TriangleMesh) -> ArrayMesh:
 
 # An area of the disc's has none of these to choose
 func _validate_property(property: Dictionary) -> void:
-	if property.name in ["title", "map_file", "light", "sounds", "music"] and not own:
+	if property.name in ["title", "map_file", "light", "light_colour", "brightness", "sight", "title_file", "sounds", "music"] and not own:
 		property.usage = PROPERTY_USAGE_NONE
 	elif property.name == "events_off" and (own or number == AreaData.SHARED):
 		property.usage = PROPERTY_USAGE_NONE

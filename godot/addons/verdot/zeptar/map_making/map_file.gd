@@ -1,7 +1,8 @@
 ## A glTF file made into a map of Shadow Tower's: the four members of COM/FDAT.T an area has for one (Zeptar's
 ## docs/AREA_FILES.md has the format). It takes nothing from the disc.
 ##
-## The map is cut into cells of 4.096 m; each is a block, drawn from a part. Cells that are alike share their part.
+## The map is cut into cells of 4.096 m; each is a block, drawn from a part. Cells that are alike, as they are or
+## turned by quarters, share their part.
 @tool
 extends RefCounted
 
@@ -103,18 +104,59 @@ func _init(path: String) -> void:
 
 func _make_blocks() -> void:
 	for cell: Vector3i in _cells:
-		var origin := Vector3(cell) * CELL
 		var faces: MapFaces.Cell = _map.cells[cell]
-		var part := [_part_of(faces.drawn, origin, _drawn_faces), _part_of(faces.walked, origin, _walked_faces)]
+		var part := []
+		var turn := 0
+		for quarters in 4:
+			var turned := [_part_of(_turned_back(faces.drawn, cell, quarters), _drawn_faces), _part_of(_turned_back(faces.walked, cell, quarters), _walked_faces)]
+			if quarters == 0 or _parts.has(turned):
+				part = turned
+				turn = quarters
+			if _parts.has(turned):
+				break
 		_walked_points.append(part[1].points)
-		records.append({"part": _parts.get_or_add(part, _parts.size()), "region": 0, "turn": 0, "draw_flags": 0, "heading_bias": [0, 0],
+		records.append({"part": _parts.get_or_add(part, _parts.size()), "region": 0, "turn": turn, "draw_flags": 0, "heading_bias": [0, 0],
 				"zone": NONE, "cell": [cell.x, cell.y, cell.z], "y_offset": 128, "position": [cell.x * CELL, cell.y * CELL, cell.z * CELL]})
 	if _parts.size() > MOST_PARTS:
 		problem = "%s has %d different cells of 4.1 m; the game has room for %d. Repeat pieces at steps of 4.096 m, or make the map smaller." % [_name, _parts.size(), MOST_PARTS]
 
 
+# A cell's faces about its middle, as they are before the game turns them by so many quarters. Always in the same order and
+# from the same corner, so that cells that are alike become the same.
+static func _turned_back(faces: Array[MapFaces.Face], cell: Vector3i, quarters: int) -> Array[MapFaces.Face]:
+	var ordered := []
+	for face in faces:
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in face.points.size():
+			points.append(_back(face.points[i] - Vector3(cell) * CELL, quarters).round())
+			normals.append(_back(face.normals[i], quarters))
+		var first := 0
+		for i in points.size():
+			if points[i] < points[first]:
+				first = i
+		var out := MapFaces.Face.new()
+		out.material = face.material
+		out.flags = face.flags
+		out.points = points.slice(first) + points.slice(0, first)
+		out.normals = normals.slice(first) + normals.slice(0, first)
+		out.uvs = face.uvs.slice(first) + face.uvs.slice(0, first)
+		ordered.append([Array(out.points), out.material, Array(out.uvs), out])
+	ordered.sort_custom(func(a: Array, b: Array) -> bool: return a.slice(0, 3) < b.slice(0, 3))
+	var out: Array[MapFaces.Face] = []
+	out.assign(ordered.map(func(one: Array) -> MapFaces.Face: return one[3]))
+	return out
+
+
+# (a quarter of the game's brings x to z and z to -x)
+static func _back(vector: Vector3, quarters: int) -> Vector3:
+	for i in quarters:
+		vector = Vector3(vector.z, vector.y, -vector.x)
+	return vector
+
+
 # Faces as the game has them: {counts: of each kind, faces, points: how many, point_bytes, normals: how many, normal_bytes}
-func _part_of(faces: Array[MapFaces.Face], origin: Vector3, write: Callable) -> Dictionary:
+func _part_of(faces: Array[MapFaces.Face], write: Callable) -> Dictionary:
 	var points := {} # the game's -> its number
 	var normals := {}
 	var kinds: Array[StreamPeerBuffer] = []
@@ -125,7 +167,7 @@ func _part_of(faces: Array[MapFaces.Face], origin: Vector3, write: Callable) -> 
 	for face in faces:
 		var corners := []
 		for point in face.points:
-			corners.append(int(points.get_or_add(Vector3i((point - origin).round()), points.size())) * POINT_BYTES)
+			corners.append(int(points.get_or_add(Vector3i(point), points.size())) * POINT_BYTES)
 		for corner_set in _in_fours(corners):
 			write.call(face, corner_set, corners, kinds, counts, normals)
 	var out := PackedByteArray()
@@ -265,7 +307,7 @@ func _make_masks() -> void:
 	for index in MOST_BLOCKS:
 		if index < records.size():
 			var record := records[index]
-			for value: int in [record.part, 0, 0, 0, 0, 0, 0, NONE] + record.cell + [record.y_offset]:
+			for value: int in [record.part, 0, 0, record.turn, 0, 0, 0, NONE] + record.cell + [record.y_offset]:
 				out.put_u8(value)
 		else:
 			for value: int in [0, NONE, 0, 0, 0, 0, 0, NONE, NONE, 0, 0, 0]:
@@ -273,9 +315,13 @@ func _make_masks() -> void:
 	for index in MOST_BLOCKS:
 		out.put_data(_mask(seen[index] if index < seen.size() else PackedInt32Array()))
 	for axis in 3:
-		for cell in AXIS_CELLS:
-			out.put_data(_mask(PackedInt32Array(range(ranges.size()).filter(func(index: int) -> bool:
-					return ranges[index][axis][0] <= cell and cell <= ranges[index][axis][1]))))
+		var at_cell: Array[PackedInt32Array] = []
+		at_cell.resize(AXIS_CELLS)
+		for index in ranges.size():
+			for cell in range(maxi(ranges[index][axis][0], 0), mini(ranges[index][axis][1], AXIS_CELLS - 1) + 1):
+				at_cell[cell].append(index)
+		for numbers in at_cell:
+			out.put_data(_mask(numbers))
 	out.put_u32(0) # (room for the checksum)
 	blocks = out.data_array
 

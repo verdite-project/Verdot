@@ -114,11 +114,11 @@ func _add_part(node: Node3D) -> void:
 		part.weights_now = PackedFloat32Array()
 		part.weights_now.resize(part.shapes.size())
 		_add_triangles(arrays, node.get_surface_override_material(surface) if node is MeshInstance3D else null,
-				mesh.surface_get_material(surface), node.name)
+				mesh.surface_get_material(surface), node.name, _in_scene(node).basis if part.each == 0 else Basis.IDENTITY)
 		_parts.append(part)
 
 
-func _add_triangles(arrays: Array, override: Material, own: Material, node_name: String) -> void:
+func _add_triangles(arrays: Array, override: Material, own: Material, node_name: String, placed: Basis) -> void:
 	var first := 0
 	for part in _parts:
 		first += part.points.size()
@@ -128,15 +128,18 @@ func _add_triangles(arrays: Array, override: Material, own: Material, node_name:
 	var material: BaseMaterial3D = used if used is BaseMaterial3D else StandardMaterial3D.new()
 	if not materials.has(material):
 		materials.append(material)
+	# (what is square to a surface stays so in a node that is turned or stretched; one that is mirrored turns its faces around)
+	var turn := placed.inverse().transposed() if placed.determinant() != 0.0 else Basis.IDENTITY
+	var order := [0, 1, 2] if placed.determinant() >= 0.0 else [0, 2, 1]
 	for at in range(0, indices.size() - 2, 3):
 		var triangle := Triangle.new()
 		triangle.material = materials.find(material)
 		triangle.node_name = node_name
 		var flat := (points[indices[at + 2]] - points[indices[at]]).cross(points[indices[at + 1]] - points[indices[at]]).normalized()
-		for i in 3:
+		for i: int in order:
 			var corner := FaceCorner.new()
 			corner.point = first + indices[at + i]
-			corner.normal = arrays[Mesh.ARRAY_NORMAL][indices[at + i]] if arrays[Mesh.ARRAY_NORMAL] != null else flat
+			corner.normal = (turn * (arrays[Mesh.ARRAY_NORMAL][indices[at + i]] if arrays[Mesh.ARRAY_NORMAL] != null else flat)).normalized()
 			corner.uv = arrays[Mesh.ARRAY_TEX_UV][indices[at + i]] if arrays[Mesh.ARRAY_TEX_UV] != null else Vector2.ZERO
 			triangle.corners.append(corner)
 		triangles.append(triangle)

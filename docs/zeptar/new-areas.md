@@ -39,7 +39,8 @@ Players get to the area with a script (`game.warp(7, place)`) or, while testing,
 
 The dock says which of these a map goes over.
 
-- 512 cells of 4.096 m that have something in them, and 256 that differ. Pieces that repeat at steps of 4.096 m share a cell.
+- 512 cells of 4.096 m that have something in them, and 256 that differ. Pieces that repeat at steps of 4.096 m count once, also when
+  they are turned by quarters.
 - Four pictures of 256 by 256 pixels in all, or as many smaller ones. Larger ones are made smaller.
 - 250 m to each side of the file's origin.
 

@@ -9,6 +9,7 @@ const Dock := preload("res://addons/verdot/zeptar/dock.gd")
 const Figure := preload("make_figure.gd")
 const MadeMap := preload("make_map.gd")
 const Game := preload("res://addons/verdot/zeptar/game.gd")
+const MapFaces := preload("res://addons/verdot/zeptar/map_making/map_faces.gd")
 const MapFile := preload("res://addons/verdot/zeptar/map_making/map_file.gd")
 const ModelFile := preload("res://addons/verdot/zeptar/models/model_file.gd")
 const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
@@ -346,8 +347,36 @@ func _play(dock: Dock) -> void:
 	dock.game.stop()
 
 
+# Cells that differ by a quarter turn have one part, and it is where the file has it once the game has turned it
+func _turned_cells() -> void:
+	const FILE := "res://corners.glb"
+	const POINT := 8 # bytes
+	_check("a map of the same corner four times", MadeMap.write_corners(FILE) == OK)
+	var map := MapFile.of(FILE)
+	_check("  has one part, turned", map.problem == "" and map.records.size() == 4 and map._parts.size() == 1
+			and map.records.map(func(block: Dictionary) -> int: return block.turn).all(func(turn: int) -> bool:
+				return map.records.filter(func(block: Dictionary) -> bool: return block.turn == turn).size() == 1))
+	var faces := MapFaces.new(ProjectSettings.globalize_path(FILE))
+	var points: PackedByteArray = map._parts.keys()[0][0].point_bytes
+	var right := true
+	for number in map.records.size():
+		var block: Dictionary = map.records[number]
+		var wanted := {}
+		for face in faces.cells[Vector3i(block.cell[0], block.cell[1], block.cell[2])].drawn:
+			for point in face.points:
+				wanted[Vector3i((point - Vector3(block.position[0], block.position[1], block.position[2])).round())] = true
+		for at in range(0, points.size(), POINT):
+			var point := Vector3i(points.decode_s16(at), points.decode_s16(at + 2), points.decode_s16(at + 4))
+			for i in block.turn: # (quarter_turn_matrices)
+				point = Vector3i(-point.z, point.y, point.x)
+			right = right and wanted.erase(point)
+		right = right and wanted.is_empty() and map.blocks[number * 12 + 3] == block.turn
+	_check("  and all is where the file has it", right)
+
+
 # An area the game does not have, with a map of the test's own, things in it, and the game played there
 func _own_area(dock: Dock) -> void:
+	_turned_cells()
 	_check("a map is made", MadeMap.write(MAP) == OK)
 	const SEE_THROUGH := 2
 	var words := range(0, MapFile.of(MAP).drawn.size() - 1, 2)

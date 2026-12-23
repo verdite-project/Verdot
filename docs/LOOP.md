@@ -2,16 +2,15 @@
 
 Working state of the loop that builds Verdot. Read this first each round; update "Progress" before ending one.
 
-**Ends 2026-12-22 at 22:00 local time.** Check `date` at the start of each round and before any long step. Start nothing
-after about 21:30 that cannot be finished, tested and committed by 22:00. At the end: commit what works, write down what
-is unfinished, stop the loop, report.
+**Ends when "Left over" (under Progress) is done**, with a final report. (The owner lifted the first end, 2026-12-22 22:00.)
 
 ## Decided by the owner (2026-12-22)
 
 - Verdot is its own repository, here. It is moved out of Holyland, not rewritten: source is Holyland's branch
   `feat/verdot` (same tip as `feat/verdot-bodies`), history kept.
 - Holyland then uses this repository, pinned, on a new branch. PR #376 and its branch are not changed.
-- Local commits only. No push, no GitHub repository, no PR, no release.
+- Local commits only. No PR, no release. The owner had this repository made on GitHub (verdite-project/Verdot, private) and
+  pushed once, with Zeptar's decomp branch `feat/mod-hooks`; later commits stay local until the owner asks again.
 - Go through every stage, new maps included, without waiting between stages. Short report after each stage.
 - A mod project is for one game. Holyland and Zeptar are separate kinds of project with separate code.
 - Script names are separate per game: Holyland's `Holyland*` stay, Zeptar's are `Zeptar*`. No shared script API.
@@ -121,17 +120,24 @@ Stage 6
 - [x] Seen in the game: walls, slope, pool with see-through water, borrowed creatures, a save point, a maze of 256 cells, in
       all three renderers; a script's warp, quick save and load, the automap. Visibility: 8 views in the maze the same as with
       everything visible.
-- [ ] Nice to have: parts shared by quarter turns, a title picture for a new area, light colours of its own, a big map made
-      without holding the editor up (7 s for 256 cells while the computer was busy).
+- [x] A title picture, light colour, brightness and sight of its own (`title_file`, `light_percent`, `sight_percent`).
+- [x] Parts shared by quarter turns (a maze of 256 cells: 4 parts). Seen and walked in the game: the same as without.
+- [x] A big map is made faster: 1 s for 256 cells, 2.4 s for 484, where seeing alone took 3.7 and 20 s. What is seen from where came
+      out the same as by the old way for three maps. It is still made in the editor's own thread.
 
 Since then: settings and keys made in the dock's Mod tab; pages with choices (`game.choose`) and texts on the screen
 (`show_text`) for Zeptar's scripts. Checked: full suite, sanitizer build (related tests), clang-tidy, editor test.
 
-Left over, in this order: the `Holyland*` and
-`Zeptar*` classes compared for other gaps; `events_off` in the exact states' fingerprint; the nice-to-haves of stage 6;
-Holyland's Windows build with this repository.
+Also: the `Holyland*` and `Zeptar*` classes compared, which gave Zeptar's creatures orders (`walk_to`, `attack`, ...) and
+`noticed`; `events_off` in the exact states' fingerprint; normals turn with their node, and mirrored nodes keep their front.
+
+Left over: Holyland's Windows build with this repository, and Zeptar's again.
 
 ## Learnt
+
+- A fresh Zeptar build needs `-DST_TEST_DISC=<cue>`, or the tests with a disc are skipped without a word.
+- Shadow Tower does not update a creature over 28 m from the player, nor let it walk out of its map `region`; its own choice of
+  action resets the heading. The game refills the area's light now and then: a tint is put on every frame.
 
 - Discs: Holyland's is the path in `~/.local/share/holyland/launcher.json` (`King's Field (USA).chd` is the PS1 game);
   Zeptar's is `~/Downloads/Shadow Tower (USA)/Shadow Tower (USA)/Shadow Tower (USA).cue`.

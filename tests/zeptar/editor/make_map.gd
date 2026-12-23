@@ -71,6 +71,28 @@ static func write(path: String) -> Error:
 		var along := out.rotated(Vector3.UP, PI / 2)
 		_quad(water, [Vector3(-4, 0, 0) + out + along, Vector3(-4, 0, 0) + out - along, Vector3(-4, 3, 0) + out - along, Vector3(-4, 3, 0) + out + along], out)
 	_add(root, "Pillar-colonly")
+	return _written(root, path)
+
+
+## Four cells beside each other with the same corner of two walls in them, each a quarter turn on from the one before
+static func write_corners(path: String) -> Error:
+	const CELL := 4.096
+	var root := Node3D.new()
+	var stone := _picture("floor stone", FLOOR)
+	var brick := _picture("brick", WALL)
+	for quarters in 4:
+		_surfaces = {}
+		_flat(stone, Vector3(-CELL, 0, -CELL) / 2, CELL)
+		_wall(brick, Vector3(-CELL, 0, -CELL) / 2, Vector3(CELL, 0, 0), 4.0)
+		_wall(brick, Vector3(-CELL / 2, 0, CELL / 2), Vector3(0, 0, -CELL), 2.0)
+		_add(root, "Corner%d" % quarters)
+		var node := root.get_child(quarters) as Node3D
+		node.position.x = quarters * CELL
+		node.rotation.y = quarters * PI / 2
+	return _written(root, path)
+
+
+static func _written(root: Node3D, path: String) -> Error:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	var error := document.append_from_scene(root, state)

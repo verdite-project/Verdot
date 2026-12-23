@@ -74,6 +74,11 @@ operation = 2
 size = Vector3(6, 0.9, 6)
 material = ExtResource("5_fnm07")
 
+[node name="Bench" type="CSGBox3D" parent="Rooms/Garden/Ground" unique_id=1203377561]
+transform = Transform3D(0.825336, 0, 0.564643, 0, 1, 0, -0.564643, 0, 0.825336, -4.068, 0.21, -3.099)
+size = Vector3(1.4, 0.42, 0.4)
+material = ExtResource("5_fnm07")
+
 [node name="Walls" type="CSGCombiner3D" parent="Rooms/Garden" unique_id=2117936119]
 
 [node name="Solid" type="CSGBox3D" parent="Rooms/Garden/Walls" unique_id=308351261]

@@ -16,8 +16,8 @@ Each step ships with an example mod, tests, and a check that old saves and exist
 1. [x] Zeptar: names instead of slots. `my-mod/moon_blade`; the game gives numbers at the start, as Holyland's
        `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
 2. [ ] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
-       64 -> 256 (`feat/mod-creatures`; about 2 ms of a frame's 50 with all 256); [ ] items lying in an area beyond 28 and
-       objects beyond 240; [ ] new areas 10 -> 100 or more; [ ] new magic 0 -> 100 or more.
+       64 -> 256 (PR #154; about 2 ms of a frame's 50 with all 256); [x] items lying in an area 28 -> 176 of the mods' beside
+       the disc's, objects 240 -> 1024 (`feat/mod-objects`); [ ] new areas 10 -> 100 or more; [ ] new magic 0 -> 100 or more.
 3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, linked areas, several lights an area,
        existing maps reshaped, creatures with a mind of their own.
 4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
@@ -237,6 +237,10 @@ Left over: nothing.
 - The computer has 16 cores: Zeptar's suite can go with more than `-j4` when memory allows.
 - Zeptar for Windows on Linux: the recipe is in its `docs/BUILDING.md`; llvm-mingw is in the main Holyland checkout's
   `out/llvm-mingw-linux` (read only). A test under Wine needs `Z:` before paths it gives to scripts.
+- Two games on one data folder (tests at once) had one `scripts/run`: Godot then shows an error window and waits. Each takes a
+  folder of its own now (`port/scripts/own_folder.hpp`), but `mods.json` is still shared.
+- Area 0's opening scene takes over a warp made before it: set flag 14 first (`--auto-key-test 50:flag:14`).
+- `tools/state-compare/gen_watch.py` must be run again when a table of the game's grows.
 - In `on_area_entered` a script waits a second before `game.spawn`.
 - `ctest -j9` is fine for Zeptar's suite: 85 s. The sanitizer build's `player_menu_mods` fails only on the old report above.
 - The Holyland editor test peaks at 2.9 GB: give it `MemoryMax=4000M` and run it alone (3000M killed it once).

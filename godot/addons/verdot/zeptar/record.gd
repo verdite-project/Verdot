@@ -29,7 +29,7 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
-@export_storage var id := "" ## (a thing the mod adds) what the players' saves know it by
+@export_storage var id := "" ## (a thing the mod adds) what the players' saves and the mod's scripts know it by
 @export_storage var key := "" ## (a kind of item or creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
@@ -127,6 +127,11 @@ func title() -> String:
 	if list == "items":
 		return SharedKinds.item_name(_data(), all_values().item)
 	return texts.get({"magic": "magic", "creature_types": "new_creature"}.get(list, "items"), _data().name_of(list, all_values(), _like()))
+
+
+# Its name in the mod's files, which scripts find it by: a kind's of the mod's own, or a thing's it adds to an area
+func _has_name() -> bool:
+	return key != "" or (index == ADDED and can_move())
 
 
 func can_move() -> bool:
@@ -271,7 +276,7 @@ func _get_property_list() -> Array[Dictionary]:
 	if data == null or data.problem != "" or list == "":
 		return out
 	out.append({"name": "what", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY})
-	if key != "":
+	if _has_name():
 		out.append({"name": "name_in_files", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR})
 	if _can_have_script():
 		out.append({"name": "script_file", "type": TYPE_STRING, "usage": PROPERTY_USAGE_EDITOR, "hint": PROPERTY_HINT_FILE_PATH,
@@ -384,8 +389,8 @@ func _get(property: StringName) -> Variant:
 	if property == &"what":
 		var number := "new" if is_plain() else "new, a copy of %d" % copy_of if index == ADDED else "number %d" % index
 		return "%s (%s)" % [title(), number]
-	if property == &"name_in_files" and key != "":
-		return key
+	if property == &"name_in_files" and _has_name():
+		return key if key != "" else id
 	if property == &"script_file" and _can_have_script():
 		return behaviour
 	if property == &"drawn_with" and DRAWN.has(list):
@@ -405,10 +410,11 @@ func _get(property: StringName) -> Variant:
 
 
 func _set(property: StringName, value: Variant) -> bool:
-	if property == &"name_in_files" and key != "":
-		var taken: bool = _area() != null and _area().records().any(func(other: Node3D) -> bool: return other != self and other.key == value)
+	if property == &"name_in_files" and _has_name():
+		var field := "key" if key != "" else "id"
+		var taken: bool = _area() != null and _area().records().any(func(other: Node3D) -> bool: return other != self and other.get(field) == value)
 		if NewKinds.is_key(value) and not taken:
-			key = value
+			set(field, value)
 		return true
 	if property == &"script_file" and _can_have_script():
 		behaviour = value

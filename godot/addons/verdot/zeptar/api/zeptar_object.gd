@@ -5,18 +5,24 @@ extends RefCounted
 
 const GameLink := preload("game_link.gd")
 
-## Its area * 256 + its place in the area's objects
+const PLACES := 4096 # an area's numbers
+
+## Its area * PLACES + its place in the area's objects; -1: no object
 var number: int
 var area: int:
 	get:
-		return number / 256
+		return number / PLACES if number >= 0 else -1
 ## Its place in the area's objects (Verdot's number for it)
 var place: int:
 	get:
-		return number % 256
+		return number % PLACES if number >= 0 else -1
+## What its mod calls it, "my-mod/gate"; "" for one of the disc's
+var id: String:
+	get:
+		return GameLink.text("object_id", [number]) if number >= 0 else ""
 var here: bool:
 	get:
-		return GameLink.yes("object_here", [number])
+		return number >= 0 and GameLink.yes("object_here", [number])
 ## In metres. Set: it is there at once, until the area is left
 var position: Vector3:
 	get:
@@ -38,6 +44,11 @@ var locked: bool:
 
 func _init(of := 0) -> void:
 	number = of
+
+
+## Takes it away for good: it stays gone when the area is left and in saves. Open a door first, or its doorway stays shut
+func remove() -> void:
+	GameLink.ask("object_remove", [number])
 
 
 ## A door or gate: unlocks it and opens it. False for anything else

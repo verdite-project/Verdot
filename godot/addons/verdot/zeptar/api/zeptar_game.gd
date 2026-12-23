@@ -101,9 +101,21 @@ func spawn(place: Variant) -> bool:
 	return GameLink.yes("spawn", [place])
 
 
-## The object at `place` in an area's list; the area the player is in when none is given
-func object(place: int, in_area := -1) -> ZeptarObject:
-	return ZeptarObject.new((area() if in_area < 0 else in_area) * 256 + place)
+## The items lying about in the area now: its own, what mods put there and what was dropped
+func ground_items() -> Array[ZeptarGroundItem]:
+	var out: Array[ZeptarGroundItem] = []
+	for number in GameLink.numbers("ground_items"):
+		out.append(ZeptarGroundItem.new(number))
+	return out
+
+
+## An object of an area's: its place in the area's list, or a mod's own by name, "my-mod/gate" (`here` stays false when
+## there is none). The area the player is in when none is given.
+func object(place: Variant, in_area := -1) -> ZeptarObject:
+	var there := area() if in_area < 0 else in_area
+	if place is String or place is StringName:
+		return ZeptarObject.new(GameLink.number("object_named", [there, str(place)]))
+	return ZeptarObject.new(there * ZeptarObject.PLACES + int(place))
 
 
 ## One of the game's sounds; volume: 0 to 128

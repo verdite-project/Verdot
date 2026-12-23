@@ -325,6 +325,10 @@ func _borrowed(dock: Dock) -> void:
 	third.owner = area
 	_check("  so has a copy of its node", third.id != "" and third.id != guardian.id)
 	third.free()
+	guardian.set("name_in_files", "gate_guard")
+	second.set("name_in_files", "gate_guard")
+	_check("  it has a name for scripts, which no other can take", guardian.id == "gate_guard" and guardian.get("name_in_files") == "gate_guard"
+			and second.id != "gate_guard")
 	guardian.set("type", guardian.get("type"))
 	_check("  the Inspector's number for its kind is its name", guardian.values.type == "guardian")
 	var blade := area.records().filter(func(record: Record) -> bool: return record.list == "items")[0] as Record

@@ -228,7 +228,7 @@ func _make_behaviours() -> void:
 		for number: int in objects[area]:
 			var made := _made(objects[area][number][0], objects[area][number][1], ZeptarObjectBehavior) as ZeptarObjectBehavior
 			if made != null:
-				made.object = ZeptarObject.new(area * 256 + number)
+				made.object = ZeptarObject.new(area * ZeptarObject.PLACES + number)
 				_of_object[made.object.number] = made
 
 
@@ -301,7 +301,7 @@ func _frame(seconds: float) -> void:
 	_tell(_of_item.values(), "on_frame", [seconds])
 	_tell(_of_magic.values(), "on_frame", [seconds])
 	for number: int in _of_object:
-		if number / 256 == _area:
+		if number / ZeptarObject.PLACES == _area:
 			_tell([_of_object[number]], "on_frame", [seconds])
 	for behaviours: Array in _of_creature.values():
 		_tell(behaviours, "on_frame", [seconds])

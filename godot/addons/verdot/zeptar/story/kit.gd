@@ -66,7 +66,7 @@ func read(path: String) -> Dictionary:
 
 
 func write(path: String, what: Dictionary) -> bool:
-	return AreaChanges.write(path, what)
+	return AreaChanges.write_as_it_is(path, what)
 
 
 func make_mod() -> bool:

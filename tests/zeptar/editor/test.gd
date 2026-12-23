@@ -511,10 +511,10 @@ func _story(dock: Dock) -> void:
 			"music": [{"area": 17.0, "if": [{"is": "marked", "name": "calm"}], "file": "music/hall.ogg", "fade": 0.5}],
 			"quests": {"rats": {"title": "Rats", "stages": [{"stage": "asked", "text": "Kill them."}, {"stage": "over", "text": "Done", "ends": true}]}},
 			"people": [{"creature": "smith", "does": "walk", "path": [[1000.0, 2000.0, 3000.0], [0.0, 0.0, 5.0]]}, {"creature": 5.0, "fights": "when_hurt", "safe": true}]}
-	AreaChanges.write(file, by_hand)
+	AreaChanges.write_as_it_is(file, by_hand)
 	dock.edit_story()
 	var story: ZeptarStory = dock.story.story()
-	_check("a story written by hand opens as it is", JSON.parse_string(JSON.stringify(story.to_json())) == by_hand)
+	_check("a story written by hand opens as it is: %s" % JSON.stringify(story.to_json()), JSON.parse_string(JSON.stringify(story.to_json())) == by_hand)
 	_check("  an item with its name: %s" % story.events[0].get("if")[0].get("item"), String(story.events[0].get("if")[0].get("item")).begins_with("284 "))
 	_check("  a place in metres", story.events[0].get("do")[2].get("position") == Vector3(1, -2, 3) and is_equal_approx(story.events[0].get("do")[2].get("heading"), 90.0))
 	dock.save_story()

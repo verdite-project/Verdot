@@ -207,9 +207,14 @@ static func areas_used(changes: Dictionary) -> Array:
 static func write(path: String, changes: Dictionary) -> bool:
 	if changes.is_empty():
 		return not FileAccess.file_exists(path) or DirAccess.remove_absolute(path) == OK
+	return write_as_it_is(path, _whole(changes))
+
+
+## The same with its fractions, for what is not in the game's units
+static func write_as_it_is(path: String, what: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	return file != null and file.store_string(JSON.stringify(_whole(changes), "  ") + "\n")
+	return file != null and file.store_string(JSON.stringify(_shortest(what), "  ") + "\n")
 
 
 ## The fields of a record that are not the disc's (an added one's: not its original's)
@@ -324,11 +329,19 @@ static func _removed(data: AreaData, seen: Dictionary, notes: PackedStringArray)
 
 # JSON.stringify writes 5.0 for what the game's files have as 5; every number of theirs is whole
 static func _whole(value: Variant) -> Variant:
+	return _with_numbers(value, func(number: float) -> int: return int(number))
+
+
+static func _shortest(value: Variant) -> Variant:
+	return _with_numbers(value, func(number: float) -> Variant: return int(number) if number == floorf(number) else number)
+
+
+static func _with_numbers(value: Variant, written: Callable) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key: Variant in value:
-			out[key] = _whole(value[key])
+			out[key] = _with_numbers(value[key], written)
 		return out
 	if value is Array:
-		return value.map(_whole)
-	return int(value) if value is float else value
+		return value.map(_with_numbers.bind(written))
+	return written.call(value) if value is float else value

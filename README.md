@@ -26,5 +26,6 @@ another game.
 
 ```sh
 tools/project_kinds_test.py --godot GODOT
+tools/zeptar_story_test.py --godot GODOT
 tools/holyland_editor_test.py --godot GODOT --kf4 KF4 --disc "King's Field IV.iso"
 ```

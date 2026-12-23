@@ -484,6 +484,7 @@ func _play(dock: Dock) -> void:
 	dock.begin_here()
 	_check("a new game begins under the view, with what the mod says of it", AreaChanges.read(beginning) == {"format": 1.0, "items": {"266": 5.0},
 			"area": 17.0, "position": [316720.0, 262144.0, 256900.0], "heading": 1156.0})
+	await _story(dock)
 	dock.play_here(["--headless", "--no-audio", "--max-vblanks", "600"])
 	_check("the game starts", dock.game.is_running())
 	var end := Time.get_ticks_msec() + PLAY_S * 1000
@@ -496,6 +497,43 @@ func _play(dock: Dock) -> void:
 	_check("  which know the mod's settings and keys", "\n".join(said).contains("[scripts] speed 3, open B"))
 	print("\n".join(said))
 	dock.game.stop()
+
+
+# A story made in the Inspector: what is written, and read again as it was
+func _story(dock: Dock) -> void:
+	var file := ModFiles.folder() + "/story.json"
+	var by_hand := {"format": 1.0, "note": "mine", "events": [{"when": "area_entered", "area": 17.0, "once": true, "odd": 3.0,
+			"if": [{"is": "has", "item": 284.0, "not": true}], "do": [{"do": "say", "text": "Hello"}, {"do": "warp", "area": "hall"},
+				{"do": "warp", "area": 5.0, "position": [1000.0, 2000.0, -3000.0], "heading": 1024.0}, {"do": "shop", "shop": "smithy"}]}],
+			"steps": {"both": [{"do": "stop"}]}, "shops": {"smithy": {"sells": [{"item": "moon_blade", "price": 3.0}]}},
+			"people": [{"creature": "smith", "does": "walk", "path": [[1000.0, 2000.0, 3000.0], [0.0, 0.0, 5.0]]}, {"creature": 5.0, "fights": "when_hurt", "safe": true}]}
+	AreaChanges.write(file, by_hand)
+	dock.edit_story()
+	var story: ZeptarStory = dock.story.story()
+	_check("a story written by hand opens as it is", JSON.parse_string(JSON.stringify(story.to_json())) == by_hand)
+	_check("  an item with its name: %s" % story.events[0].get("if")[0].get("item"), String(story.events[0].get("if")[0].get("item")).begins_with("284 "))
+	_check("  a place in metres", story.events[0].get("do")[2].get("position") == Vector3(1, -2, 3) and is_equal_approx(story.events[0].get("do")[2].get("heading"), 90.0))
+	dock.save_story()
+	_check("  and is not written again for that", AreaChanges.read(file) == by_hand)
+	var event := ZeptarStoryEvent.new()
+	event.set("when", "came_near")
+	event.set("position", Vector3(4, 5, 6))
+	var step := ZeptarStoryStep.new()
+	_check("a step is one that speaks at first", step.get("do") == "say" and _has_field(step, "text") and not _has_field(step, "item"))
+	step.set("do", "give")
+	step.set("item", "moon_blade")
+	_check("  another has other fields", _has_field(step, "item") and not _has_field(step, "text") and step.resource_name == "Give: moon_blade")
+	event.set("do", [step, null])
+	story.events.append(event)
+	await get_tree().create_timer(Dock.STORY_SAVED_EVERY_S + 0.5).timeout
+	_check("what is added in the Inspector is written by itself", AreaChanges.read(file).events[1] == {"when": "came_near", "position": [4000.0, -5000.0, -6000.0],
+			"do": [{"do": "give", "item": "moon_blade"}]})
+	DirAccess.remove_absolute(file)
+	AreaChanges.write(file, {"format": 1, "events": [{"when": "game_begun", "do": [{"do": "notice", "text": "Played"}]}]})
+
+
+func _has_field(part: Resource, field: String) -> bool:
+	return part.get_property_list().any(func(p: Dictionary) -> bool: return p.name == field)
 
 
 # Cells that differ by a quarter turn have one part, and it is where the file has it once the game has turned it

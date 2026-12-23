@@ -17,6 +17,11 @@ func on_hurt(_hit: ZeptarHit) -> void:
 	pass
 
 
+## The player faces it and uses it. talk.game_talks = false keeps one of the game's own people from speaking
+func on_use(_talk: ZeptarTalk) -> void:
+	pass
+
+
 ## It is dying (on_frame goes on until it is cleared away)
 func on_death() -> void:
 	pass

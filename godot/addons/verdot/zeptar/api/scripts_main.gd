@@ -6,10 +6,12 @@ extends SceneTree
 const ERRORS_OFF := 5
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log
 const NO_AREA := -1
+const StoryFile := preload("story_file.gd")
+const StoryTeller := preload("story_teller.gd")
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
 enum { FRAME, LOADED, AREA_ENTERED, ITEM_USED, ITEM_PICKED_UP, PLAYER_HURT, CREATURE_HURT, CREATURE_KILLED,
-	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED }
+	CREATURE_SPAWNED, CREATURE_GONE, CREATURE_CHOOSING, MAGIC_CAST, OBJECT_USED, KEY_PRESSED, PAGE_ANSWERED, CREATURE_USED }
 
 ## The game's function for scripts (game_link.gd), set by the game before anything else
 var host: Callable
@@ -115,12 +117,15 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 		CREATURE_GONE:
 			_of_creature.erase(a)
 			_in_play.erase(a)
-		CREATURE_CHOOSING: _tell(_of_creature.get(a, []), "on_choose", [])
+		CREATURE_CHOOSING:
+			_tell(_of_mod, "on_creature_choosing", [ZeptarCreature.new(a)])
+			_tell(_of_creature.get(a, []), "on_choose", []) # (its own has the last word)
 		MAGIC_CAST: answer = _magic_cast(a, b)
 		OBJECT_USED:
 			_tell(_one(_of_object, a), "on_use", [])
 			_tell(_of_mod, "on_object_used", [ZeptarObject.new(a)])
 		KEY_PRESSED: _key_pressed(a)
+		CREATURE_USED: answer = _creature_used(a, b)
 		PAGE_ANSWERED:
 			if _asked.has(a): # (else a plugin's, or of scripts loaded again since)
 				var asked: Asked = _asked[a]
@@ -211,6 +216,7 @@ func _make_behaviours() -> void:
 			var made := _made(id, _mods[id], ZeptarModBehavior) as ZeptarModBehavior
 			if made != null:
 				_of_mod.append(made)
+		_add_story(id)
 	var items: Dictionary = _given.get("item_types", {}).get(NO_AREA, {})
 	for number: int in items:
 		var made := _made(items[number][0], items[number][1], ZeptarItemBehavior) as ZeptarItemBehavior
@@ -260,11 +266,29 @@ func _made(mod: String, path: String, kind: GDScript) -> ZeptarBehavior:
 		_errors[path] = ERRORS_OFF # (said once, not for each creature)
 		host.call("log", "%s: %s is not there, has errors or is not a %s: it does nothing" % [mod, path, kind.get_global_name()])
 		return null
-	made.game = _game
-	made.player = _player
-	made.save = _saves[mod]
-	made.mod_id = mod
+	_give(made, mod)
 	return made
+
+
+func _give(behaviour: ZeptarBehavior, mod: String) -> void:
+	behaviour.game = _game
+	behaviour.player = _player
+	behaviour.save = _saves[mod]
+	behaviour.mod_id = mod
+
+
+# The mod's story.json, told by a behaviour like a script's
+func _add_story(mod: String) -> void:
+	var path := "res://mods/%s/story.json" % mod
+	if not FileAccess.file_exists(path):
+		return
+	var file := StoryFile.of(FileAccess.get_file_as_string(path))
+	for problem: String in file.problems:
+		host.call("log", "%s: story.json: %s" % [mod, problem])
+	var teller := StoryTeller.new()
+	teller.set_file(file)
+	_give(teller, mod)
+	_of_mod.append(teller)
 
 
 func _scripts() -> PackedStringArray:
@@ -320,6 +344,16 @@ func _item_used(item: int, result: int) -> int:
 	_tell(_one(_of_item, item), "on_use", [use])
 	_tell(_of_mod, "on_item_used", [use])
 	return 1 if use.used_up else 2
+
+
+# 0: a script has it that the game does nothing more
+func _creature_used(handle: int, talks: int) -> int:
+	var talk := ZeptarTalk.new()
+	talk.creature = ZeptarCreature.new(handle)
+	talk.game_talks = talks == 1
+	_tell(_of_creature.get(handle, []), "on_use", [talk])
+	_tell(_of_mod, "on_creature_used", [talk])
+	return int(talk.game_talks)
 
 
 func _magic_cast(magic: int, cost: int) -> int:

@@ -14,7 +14,9 @@ const NewKinds := preload("new_kinds.gd")
 const ModOptions := preload("mod_options.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
+const StoryFileEditing := preload("story/story_file_editing.gd")
 const Space := preload("space.gd")
+const STORY_SAVED_EVERY_S := 1.0
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
 const SHARED_LINE := "Items and Kinds (All Areas)"
 const MOST_AREAS := 152 # (what Zeptar has room for, those of all mods together)
@@ -24,6 +26,8 @@ var undo: EditorUndoRedoManager
 var game := Game.new()
 ## The mod's settings and keys, in the Mod tab
 var options := ModOptions.new()
+
+var story := StoryFileEditing.new()
 
 var _areas := ItemList.new()
 var _filter := LineEdit.new()
@@ -51,6 +55,11 @@ func _init() -> void:
 	add_child(_said)
 	game.told.connect(say, CONNECT_DEFERRED)
 	game.stopped.connect(_game_stopped, CONNECT_DEFERRED)
+	var story_timer := Timer.new()
+	story_timer.wait_time = STORY_SAVED_EVERY_S
+	story_timer.autostart = true
+	story_timer.timeout.connect(save_story)
+	add_child(story_timer)
 
 
 func _ready() -> void:
@@ -421,6 +430,7 @@ func play_here(more: PackedStringArray = []) -> void:
 	if _invincible.button_pressed:
 		more = more + PackedStringArray(["--invincible"])
 	EditorInterface.save_scene()
+	save_story()
 	var floor_there := _under_view(area)
 	if floor_there == Vector3.INF:
 		say("There is no floor under the view: move it over one to play there.")
@@ -432,7 +442,6 @@ func play_here(more: PackedStringArray = []) -> void:
 		say("%s did not start." % Game.path(Game.PROGRAM))
 
 
-## Opens the script of what is selected, made first when it has none
 ## A new game begins under the view, looking its way: the mod's new_game.json says so
 func begin_here() -> void:
 	var area := current_area()
@@ -463,6 +472,18 @@ func _heading_of_view() -> int:
 	return Space.heading_to_game(EditorInterface.get_editor_viewport_3d().get_camera_3d().global_basis)
 
 
+## Shows the mod's story in the Inspector
+func edit_story() -> void:
+	EditorInterface.inspect_object(story.story())
+	say("The story is in the Inspector. It is saved as you change it.")
+
+
+func save_story() -> void:
+	for line in story.save():
+		say("Story: %s" % line)
+
+
+## Opens the script of what is selected, made first when it has none
 func edit_behaviour() -> void:
 	var area := current_area()
 	var selected := EditorInterface.get_selection().get_selected_nodes().filter(func(node: Node) -> bool:
@@ -537,6 +558,9 @@ func _mod_tab() -> Control:
 	var script := _button("Mod's Script", edit_mod_script)
 	script.tooltip_text = "Opens the script that runs for the whole mod, made first when there is none"
 	tab.add_child(script)
+	var tell := _button("Story", edit_story)
+	tell.tooltip_text = "What happens in the mod: talks, events and shops, without a script"
+	tab.add_child(tell)
 	var make := _button("Make Mod...", func() -> void:
 		if save.call():
 			_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.stmod ; Zeptar mod"], make_package))
@@ -550,6 +574,7 @@ func _mod_tab() -> Control:
 func make_package(to: String) -> void:
 	if current_area() != null:
 		EditorInterface.save_scene()
+	save_story()
 	_make_models()
 	var made := MadeModels.files()
 	for file in ModFiles.whole_members():

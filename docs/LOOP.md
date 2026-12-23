@@ -15,12 +15,12 @@ Each step ships with an example mod, tests, and a check that old saves and exist
 
 1. [x] Zeptar: names instead of slots. `my-mod/moon_blade`; the game gives numbers at the start, as Holyland's
        `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
-2. [ ] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
+2. [x] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
        64 -> 256 (PR #154; about 2 ms of a frame's 50 with all 256); [x] items lying in an area 28 -> 176 of the mods' beside
        the disc's, objects 240 -> 1024 (PR #155); [x] new areas 10 -> 152 by name, linked by warps (`leads_to`), PR
-       #156; [x] new magic 0 -> 256 (PR for `feat/mod-magic`).
-3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, several lights an area,
-       existing maps reshaped, creatures with a mind of their own.
+       #156; [x] new magic 0 -> 256 (PR #157).
+3. [ ] Zeptar: [x] own new-game start (PR #158); [x] story events, dialogue, shops and creatures with a mind of their own, without
+       code (`story.json`, PR for `feat/mod-story`); [ ] several lights an area; [ ] existing maps reshaped.
 4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
        settings and keys; more than 31 new magics.
 5. [ ] Both: own spell looks, sounds and music, quests with a journal, own menus, cutscenes, new kinds of equipment, new
@@ -69,6 +69,14 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
   keep the number of the disc's magic it is a copy of; `game/st_magic.c` keeps which it is for each hand and each effect.
 - Of its own: definition, names, tint, model, pictures and sounds (`magic/<name>/`), script. How it flies is its like's.
 - A ring gives 12 at most, the status page's cells. In the editor its own model must still be made by hand.
+
+### Story, as built
+
+- `story.json` is told by GDScript in Verdot: `api/story_words.gd` (all there is, as tables), `story_file.gd` (reads and checks), `story_teller.gd`
+  (does it), `story_people.gd` (what creatures do). A mod with a story alone counts as one without code.
+- The Inspector's side, `zeptar/story/`, is made from the same tables: a new step needs nothing there.
+- `tools/zeptar_story_test.py` tests all of it in seconds, without the game. Holyland can have the same once its scripts can do as much:
+  the tables and the reader know nothing of Zeptar but the item 266 a shop is paid with.
 
 ## Decided by the owner (2026-12-22)
 

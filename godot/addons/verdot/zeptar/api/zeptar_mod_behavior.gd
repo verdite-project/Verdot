@@ -24,6 +24,17 @@ func on_creature_hurt(_hit: ZeptarHit) -> void:
 	pass
 
 
+## The player faces a creature and uses it. talk.game_talks = false keeps one of the game's own people from speaking
+func on_creature_used(_talk: ZeptarTalk) -> void:
+	pass
+
+
+## A creature is free to begin its next action, and is about to choose it as its kind does. creature.walk_to(...), stand() or any
+## other order here chooses instead.
+func on_creature_choosing(_creature: ZeptarCreature) -> void:
+	pass
+
+
 func on_creature_killed(_creature: ZeptarCreature) -> void:
 	pass
 

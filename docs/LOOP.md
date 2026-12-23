@@ -24,12 +24,15 @@ Each step ships with an example mod, tests, and a check that old saves and exist
 4. [x] [x] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
        settings and keys (Holyland PR #379); [x] more than 31 new magics (799, PR #380); [x] the stories without code
        (`story.json`) for Holyland too (PR #382).
-5. [ ] Both: [x] quests with a journal (Zeptar #162, Holyland #382); [x] sounds and music (#163, #383); [x] films (#164, #384);
+5. [x] Both: [x] quests with a journal (Zeptar #162, Holyland #382); [x] sounds and music (#163, #383); [x] films (#164, #384);
        [x] the title, the logos, the opening and the ending (#165, #385); [x] a total conversion as an example,
        `modding/examples/whole_game` (#166, Holyland #386): Zeptar's "The Drowned Bell", Holyland's "The Keeper's Lamp".
-       [x] new player abilities: pace, push,
-       leap (Holyland #387, Zeptar `feat/player-moves`); [ ] own menus: [x] pictures on the screen, the HUD hidden
-       (`feat/own-screens` in both), [ ] menus that hold the game; [ ] own spell looks; [ ] new kinds of equipment.
+       [x] new player abilities: pace, push, leap (#167, #387); [x] own menus: pictures on the screen, the HUD hidden, menus that
+       hold the game (#168, #388); [x] own spell looks: Zeptar's shots in scripts' hands (#169), Holyland's own effects (#389);
+       [x] mods' magic learned, held and saved in Holyland (#390; Zeptar has it from rings since #157); [x] equipment that does
+       things: told when it is put on, worn by scripts, ailments given and cured (`feat/own-gear` in both).
+6. [ ] What is left to make more capable: Zeptar's creature book for new kinds; more than four kinds' sounds at a time; own
+       models for Zeptar's magic from glTF; an equal of Holyland's `show_effect`.
 
 Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
 creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.

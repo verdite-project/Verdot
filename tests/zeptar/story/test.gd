@@ -325,9 +325,9 @@ func _quests() -> void:
 func _films() -> void:
 	var teller := _teller({"events": [{"when": "key_pressed", "key": "see", "do": [
 			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [1000, -2000, 2000]},
-			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [2000, -1000, 3000], "seconds": 1.5}, {"do": "film_end"}]}]})
+			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [2000, -1000, 3000], "seconds": 1.5}, {"do": "film_end"}, {"do": "the_end"}, {"do": "the_end", "ending": false}]}]})
 	teller.on_key_pressed("see")
-	_check("a film: %s" % _did, _did == PackedStringArray(["film (1.0, 2.0, -3.0) -180.0 0.0 0.0", "film (1.0, 2.0, -3.0) -90.0 45.0 1.5", "end_film"]))
+	_check("a film: %s" % _did, _did == PackedStringArray(["film (1.0, 2.0, -3.0) -180.0 0.0 0.0", "film (1.0, 2.0, -3.0) -90.0 45.0 1.5", "end_film", "leave_game ending", "leave_game title"]))
 
 
 # ---- Sounds and music ----

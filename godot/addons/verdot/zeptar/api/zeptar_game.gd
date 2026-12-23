@@ -180,6 +180,16 @@ func stop_music(fade := 2.0) -> void:
 	GameLink.ask("stop_music", [fade])
 
 
+## The game is over: its ending, unless a mod's title.json skips it, and then the title
+func play_ending() -> void:
+	GameLink.ask("leave_game", ["ending"])
+
+
+## The same without the ending. What was not saved is lost.
+func return_to_title() -> void:
+	GameLink.ask("leave_game", ["title"])
+
+
 ## The picture is seen from `place`, towards `looks_at`, and no longer from the player's eyes; they stand still and nothing hurts them.
 ## seconds: how long the camera takes to go there from where it is; 0: it is there at once. The game goes on meanwhile:
 ## `game.film(a, b); game.film(c, d, 4.0); await game.wait(4.0); game.end_film()`. It ends by itself when the player is taken elsewhere, at a

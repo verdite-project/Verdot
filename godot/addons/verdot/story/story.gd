@@ -346,6 +346,13 @@ func _do_film_end(_step: Dictionary, _about: About) -> void:
 	game.end_film()
 
 
+func _do_the_end(step: Dictionary, _about: About) -> void:
+	if step.ending:
+		game.play_ending()
+	else:
+		game.return_to_title()
+
+
 # ---- Sounds and music: save.story.music is what "play_music" asked for ----
 
 func _do_play(step: Dictionary, _about: About) -> void:

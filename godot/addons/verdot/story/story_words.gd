@@ -36,11 +36,13 @@ const STAGES_LIST := "stages"
 ## Steps that are the same in every game. loudness: percent of what the file has.
 ## play: a sound of the mod's own, from a place or everywhere. play_music: the mod's own music until another, or with no file to what "music" says
 ## film: the picture is seen from a place, and the player is held and unhurt, until film_end; seconds: how long the camera takes to get there
+## the_end: the game is over: its ending and the title, or the title alone
 const SHARED_STEPS := {
 	"play": {"file": [FILE, REQUIRED], "loudness": [NUMBER, 100], "position": [PLACE, []], "reach": [REAL, 0.0]},
 	"play_music": {"file": [FILE, ""], "loudness": [NUMBER, 100], "fade": [REAL, 2.0]},
 	"film": {"position": [PLACE, REQUIRED], "looks_at": [PLACE, REQUIRED], "seconds": [REAL, 0.0]},
 	"film_end": {},
+	"the_end": {"ending": [YES, true]},
 	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, REQUIRED]},
 	"journal": {},
 }

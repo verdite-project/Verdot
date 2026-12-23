@@ -125,10 +125,9 @@ Stage 6
       without holding the editor up (7 s for 256 cells while the computer was busy).
 
 Since then: settings and keys made in the dock's Mod tab; pages with choices (`game.choose`) and texts on the screen
-(`show_text`) for Zeptar's scripts. Checked only with the related tests: the full suite, the sanitizer build, clang-tidy and the
-editor test have not been run on the pages and texts yet. Do that first.
+(`show_text`) for Zeptar's scripts. Checked: full suite, sanitizer build (related tests), clang-tidy, editor test.
 
-Left over, in this order: those checks; Holyland's Verdot pin moved to the newest commit; the `Holyland*` and
+Left over, in this order: the `Holyland*` and
 `Zeptar*` classes compared for other gaps; `events_off` in the exact states' fingerprint; the nice-to-haves of stage 6;
 Holyland's Windows build with this repository.
 

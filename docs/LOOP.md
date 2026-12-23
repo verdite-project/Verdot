@@ -33,8 +33,10 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        things: told when it is put on, worn by scripts, ailments given and cured (#170, #391).
 6. [ ] What is left to make more capable:
      - [x] Zeptar's creature book has pages for new kinds (#171), with the page in Verdot's Inspector.
-     - [x] Scripts and stories bring enemies in where they say (Holyland #392; Zeptar `feat/spawn-at`, with `player.launch` too).
-     - [ ] Own models for Zeptar's magic from glTF (`feat/shot-models`).
+     - [x] Scripts and stories bring enemies in where they say (Holyland #392; Zeptar #172, with `player.launch` too).
+     - [ ] Own models for Zeptar's magic from glTF (`feat/shot-models`): made; its sanitizer suite is to be read.
+     - [ ] Holyland's objects moved by scripts (`feat/moving-objects`): made; the full suites of both builds are to be run.
+     - [ ] The same for Zeptar's objects: not begun. `position` set far away leaves an object in its old block, so it is not seen there.
      - [-] More than four kinds' sounds at a time: no. The PlayStation's sound chip names places in its memory with 16 bits, eight
        bytes apart, so 512 KB is all there can be without another chip; kinds past the fourth are loaded again when they are heard.
      - [ ] An equal of Holyland's `show_effect` for Zeptar.

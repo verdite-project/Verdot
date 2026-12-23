@@ -2,7 +2,28 @@
 
 Working state of the loop that builds Verdot. Read this first each round; update "Progress" before ending one.
 
-**Ends when "Left over" (under Progress) is done**, with a final report. (The owner lifted the first end, 2026-12-22 22:00.)
+**Ends when every step under "Second plan" is done**, with a final report.
+
+## Second plan (owner, 2026-12-23): mods limited by what people can make, not by the games' tables
+
+Goal: both games' mods far more capable, up to **total conversions** (a whole new game on either engine). So each step must
+let a mod replace everything of its kind, not only add to it. Projects and script classes stay separate per game.
+
+Each step ships with an example mod, tests, and a check that old saves and existing mods still work.
+
+1. [ ] Zeptar: names instead of slots. `my-mod/moon_blade`; the game gives numbers at the start, as Holyland's
+       `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
+2. [ ] Zeptar: bigger tables. Targets: items 11 new -> thousands; creature types an area 16 -> 64 or more; creatures in play
+       64 -> 256 (measure speed before settling); new areas 10 -> 100 or more; new magic 0 -> 100 or more.
+3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, linked areas, several lights an area,
+       existing maps reshaped, creatures with a mind of their own.
+4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
+       settings and keys; more than 31 new magics.
+5. [ ] Both: own spell looks, sounds and music, quests with a journal, own menus, cutscenes, new kinds of equipment, new
+       player abilities; a mod that replaces the title, the start and all areas (total conversion), with an example.
+
+Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
+creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.
 
 ## Decided by the owner (2026-12-22)
 

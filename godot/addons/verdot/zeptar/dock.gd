@@ -18,6 +18,7 @@ const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
 const StoryFileEditing := preload("../story/editing/story_file_editing.gd")
 const StoryKit := preload("story/kit.gd")
+const TitleEditing := preload("../title/title_editing.gd")
 const Space := preload("space.gd")
 const STORY_SAVED_EVERY_S := 1.0
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
@@ -31,6 +32,7 @@ var game := Game.new()
 var options := ModOptions.new()
 
 var story := StoryFileEditing.new(StoryKit.new())
+var title := TitleEditing.new(StoryKit.new())
 
 var _areas := ItemList.new()
 var _filter := LineEdit.new()
@@ -63,6 +65,7 @@ func _init() -> void:
 	story_timer.wait_time = STORY_SAVED_EVERY_S
 	story_timer.autostart = true
 	story_timer.timeout.connect(save_story)
+	story_timer.timeout.connect(save_title)
 	add_child(story_timer)
 
 
@@ -485,6 +488,7 @@ func play_here(more: PackedStringArray = []) -> void:
 		more = more + PackedStringArray(["--invincible"])
 	EditorInterface.save_scene()
 	save_story()
+	save_title()
 	var floor_there := _under_view(area)
 	if floor_there == Vector3.INF:
 		say("There is no floor under the view: move it over one to play there.")
@@ -524,6 +528,17 @@ func _under_view(area: Area) -> Vector3:
 
 func _heading_of_view() -> int:
 	return Space.heading_to_game(EditorInterface.get_editor_viewport_3d().get_camera_3d().global_basis)
+
+
+## Shows the mod's title in the Inspector
+func edit_title() -> void:
+	EditorInterface.inspect_object(title.title())
+	say("The title is in the Inspector. It is saved as you change it.")
+
+
+func save_title() -> void:
+	for line in title.save():
+		say("Title: %s" % line)
 
 
 ## Shows the mod's story in the Inspector
@@ -615,6 +630,9 @@ func _mod_tab() -> Control:
 	var tell := _button("Story", edit_story)
 	tell.tooltip_text = "What happens in the mod: talks, events and shops, without a script"
 	tab.add_child(tell)
+	var look := _button("Title", edit_title)
+	look.tooltip_text = "The picture and music of the title, and which of the game's logos, opening and ending are left out"
+	tab.add_child(look)
 	var make := _button("Make Mod...", func() -> void:
 		if save.call():
 			_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.stmod ; Zeptar mod"], make_package))
@@ -629,6 +647,7 @@ func make_package(to: String) -> void:
 	if current_area() != null:
 		EditorInterface.save_scene()
 	save_story()
+	save_title()
 	_make_models()
 	var made := MadeModels.files()
 	for file in ModFiles.whole_members():

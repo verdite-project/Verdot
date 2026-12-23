@@ -1,7 +1,6 @@
 // Pictures from mods' own files, and in the forms the games show them in. No state: any thread.
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -27,12 +26,5 @@ Picture for_screen(const Picture &picture, int width, int height);
 
 // As the PlayStation has pixels: 5 bits each of red, green and blue from the lowest, dithered. None is 0, which it does not draw
 std::vector<std::uint16_t> in_15_bits(const Picture &picture);
-
-struct Paletted {
-    std::array<std::array<std::uint8_t, 4>, 256> palette{}; // red, green, blue, opacity, which is 255
-    std::vector<std::uint8_t> pixels;
-};
-// Part of a picture in the 256 colours that fit it best, dithered. The part lies inside the picture.
-Paletted in_256_colours(const Picture &picture, int left, int top, int width, int height);
 
 } // namespace verdot

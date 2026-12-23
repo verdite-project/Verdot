@@ -27,16 +27,6 @@ std::vector<std::byte> bytes_of(const char *path) {
     return out;
 }
 
-double mean_off(const verdot::Picture &picture, const verdot::Paletted &paletted) {
-    double off = 0;
-    for (std::size_t i = 0; i < paletted.pixels.size(); i++) {
-        for (std::size_t c = 0; c < 3; c++) {
-            off += std::abs(picture.rgba[i * 4 + c] - paletted.palette[paletted.pixels[i]][c]);
-        }
-    }
-    return off / static_cast<double>(paletted.pixels.size() * 3);
-}
-
 } // namespace
 
 int main(int count, char **args) {
@@ -65,10 +55,6 @@ int main(int count, char **args) {
     const verdot::Picture white{4, 4, std::vector<std::uint8_t>(64, 255)};
     check(std::ranges::all_of(verdot::in_15_bits(white), [](auto pixel) { return pixel == 0x7FFF; }), "white is white");
 
-    const verdot::Paletted few = verdot::in_256_colours(large, 0, 0, 640, 448);
-    check(few.pixels.size() == 640 * 448 && mean_off(large, few) < 8, "256 colours are near");
-    const verdot::Paletted part = verdot::in_256_colours(white, 1, 2, 3, 2);
-    check(part.pixels.size() == 6 && part.palette[part.pixels[0]] == std::array<std::uint8_t, 4>{255, 255, 255, 255}, "a part, in one colour");
 
     check(!verdot::read_png({}, problem) && !problem.empty(), "nothing is no picture");
     std::minstd_rand random(1);

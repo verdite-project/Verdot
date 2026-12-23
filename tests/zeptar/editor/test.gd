@@ -487,6 +487,7 @@ func _play(dock: Dock) -> void:
 	_check("a new game begins under the view, with what the mod says of it", AreaChanges.read(beginning) == {"format": 1.0, "items": {"266": 5.0},
 			"area": 17.0, "position": [316720.0, 262144.0, 256900.0], "heading": 1156.0})
 	await _story(dock)
+	await _title(dock)
 	dock.play_here(["--headless", "--no-audio", "--max-vblanks", "600"])
 	_check("the game starts", dock.game.is_running())
 	var end := Time.get_ticks_msec() + PLAY_S * 1000
@@ -534,6 +535,30 @@ func _story(dock: Dock) -> void:
 			"do": [{"do": "give", "item": "moon_blade"}]})
 	DirAccess.remove_absolute(file)
 	AreaChanges.write(file, {"format": 1, "events": [{"when": "game_begun", "do": [{"do": "notice", "text": "Played"}]}]})
+
+
+# The mod's title made in the Inspector, with a picture that was not in the mod's folder
+func _title(dock: Dock) -> void:
+	var file := ModFiles.folder() + "/title.json"
+	dock.edit_title()
+	dock.save_title()
+	_check("a title nothing was done to is not written", not FileAccess.file_exists(file))
+	var picture := Image.create(64, 48, false, Image.FORMAT_RGB8)
+	picture.fill(Color.DARK_RED)
+	picture.save_png("res://front.png")
+	var title := dock.title.title()
+	title.picture = "res://front.png"
+	title.game_logos = true
+	await get_tree().create_timer(Dock.STORY_SAVED_EVERY_S + 0.5).timeout
+	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	_check("a title is written by itself: %s" % JSON.stringify(written), written == {"format": 1.0, "picture": "front.png", "skip": ["logos"]})
+	_check("  and its picture is in the mod now", FileAccess.file_exists(ModFiles.folder() + "/front.png") and title.picture == ModFiles.folder() + "/front.png")
+	await get_tree().create_timer(1.1).timeout # (a file's time is in seconds)
+	var by_hand := FileAccess.open(file, FileAccess.WRITE)
+	by_hand.store_string('{"format": 1, "note": "mine", "picture": "front.png", "skip": ["opening", "ending"]}')
+	by_hand.close()
+	title = dock.title.title()
+	_check("  one written by hand opens as it is", title.picture.ends_with("front.png") and title.game_opening and title.game_ending)
 
 
 func _has_field(part: Resource, field: String) -> bool:

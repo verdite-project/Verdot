@@ -1,13 +1,12 @@
 #include "picture.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace verdot {
 
 namespace {
-
-using Colour = std::array<std::uint8_t, 3>;
 
 std::size_t index_of(const Picture &picture, int x, int y) {
     return (static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x)) * 4;
@@ -40,87 +39,6 @@ std::vector<Cover> covers(double from, double length, int count, int limit) {
     }
     return out;
 }
-
-// Colours that lie in a box of the colour space, to be cut in two (Heckbert's median cut)
-struct Box {
-    std::size_t first, count;
-    int widest = 0; // its longest side: which colour
-    int length = 0;
-};
-
-Box measured(std::span<const Colour> colours, std::size_t first, std::size_t count) {
-    Box box{first, count};
-    for (std::size_t c = 0; c < 3; c++) {
-        const auto [low, high] = std::ranges::minmax_element(colours.subspan(first, count), {}, [c](const Colour &colour) { return colour[c]; });
-        if ((*high)[c] - (*low)[c] > box.length) {
-            box.length = (*high)[c] - (*low)[c];
-            box.widest = static_cast<int>(c);
-        }
-    }
-    return box;
-}
-
-std::vector<Colour> best_colours(std::vector<Colour> colours, std::size_t most) {
-    std::vector<Box> boxes{measured(colours, 0, colours.size())};
-    while (boxes.size() < most) {
-        const auto cut = std::ranges::max_element(boxes, {}, [](const Box &box) { return static_cast<double>(box.length) * std::sqrt(static_cast<double>(box.count)); });
-        if (cut->length == 0) {
-            break;
-        }
-        const Box box = *cut;
-        const auto by = static_cast<std::size_t>(box.widest);
-        const auto begin = colours.begin() + static_cast<std::ptrdiff_t>(box.first);
-        const std::size_t half = box.count / 2;
-        std::nth_element(begin, begin + static_cast<std::ptrdiff_t>(half), begin + static_cast<std::ptrdiff_t>(box.count),
-                         [by](const Colour &a, const Colour &b) { return a[by] < b[by]; });
-        *cut = measured(colours, box.first, half);
-        boxes.push_back(measured(colours, box.first + half, box.count - half));
-    }
-    std::vector<Colour> out;
-    for (const Box &box : boxes) {
-        std::array<double, 3> sum{};
-        for (const Colour &colour : std::span(colours).subspan(box.first, box.count)) {
-            for (std::size_t c = 0; c < 3; c++) {
-                sum[c] += colour[c];
-            }
-        }
-        Colour &mean = out.emplace_back();
-        for (std::size_t c = 0; c < 3; c++) {
-            mean[c] = static_cast<std::uint8_t>(std::lround(sum[c] / static_cast<double>(box.count)));
-        }
-    }
-    return out;
-}
-
-// The nearest of some colours; what was asked before is remembered, to 6 bits
-class Nearest {
-public:
-    explicit Nearest(std::span<const Colour> colours) : colours_(colours), known_(std::size_t{1} << 18, -1) {}
-
-    std::uint8_t of(const std::array<float, 3> &wanted) {
-        std::array<int, 3> at{};
-        for (std::size_t c = 0; c < 3; c++) {
-            at[c] = std::clamp(static_cast<int>(wanted[c]), 0, 255) >> 2;
-        }
-        int &known = known_[static_cast<std::size_t>(at[0] << 12 | at[1] << 6 | at[2])];
-        if (known < 0) {
-            known = static_cast<int>(std::ranges::min_element(colours_, {}, [&at](const Colour &colour) {
-                                         int far = 0;
-                                         for (std::size_t c = 0; c < 3; c++) {
-                                             const int off = colour[c] - (at[c] * 4 + 2);
-                                             far += off * off;
-                                         }
-                                         return far;
-                                     }) -
-                                     colours_.begin());
-        }
-        return static_cast<std::uint8_t>(known);
-    }
-
-private:
-    std::span<const Colour> colours_;
-    std::vector<int> known_;
-};
 
 } // namespace
 
@@ -166,49 +84,6 @@ std::vector<std::uint16_t> in_15_bits(const Picture &picture) {
             }
             out.push_back(static_cast<std::uint16_t>(pixel == 0 ? 1U << 10 : pixel)); // (the darkest blue)
         }
-    }
-    return out;
-}
-
-Paletted in_256_colours(const Picture &picture, int left, int top, int width, int height) {
-    std::vector<Colour> colours;
-    for (int y = top; y < top + height; y++) {
-        for (int x = left; x < left + width; x++) {
-            const std::size_t at = index_of(picture, x, y);
-            colours.push_back({picture.rgba[at], picture.rgba[at + 1], picture.rgba[at + 2]});
-        }
-    }
-    Paletted out;
-    if (colours.empty()) {
-        return out;
-    }
-    const std::vector<Colour> chosen = best_colours(colours, out.palette.size());
-    for (std::size_t i = 0; i < out.palette.size(); i++) {
-        const Colour &colour = chosen[std::min(i, chosen.size() - 1)];
-        out.palette[i] = {colour[0], colour[1], colour[2], 255};
-    }
-    // Floyd and Steinberg's: what a pixel is off by goes to those after it
-    Nearest nearest(chosen);
-    const auto columns = static_cast<std::size_t>(width);
-    std::vector<std::array<float, 3>> here(columns + 2), below(columns + 2);
-    for (std::size_t y = 0; y < static_cast<std::size_t>(height); y++) {
-        for (std::size_t x = 0; x < columns; x++) {
-            std::array<float, 3> wanted{};
-            for (std::size_t c = 0; c < 3; c++) {
-                wanted[c] = static_cast<float>(colours[y * columns + x][c]) + here[x + 1][c];
-            }
-            const std::uint8_t number = nearest.of(wanted);
-            out.pixels.push_back(number);
-            for (std::size_t c = 0; c < 3; c++) {
-                const float off = std::clamp(wanted[c], 0.0F, 255.0F) - static_cast<float>(chosen[number][c]);
-                here[x + 2][c] += off * 7 / 16;
-                below[x][c] += off * 3 / 16;
-                below[x + 1][c] += off * 5 / 16;
-                below[x + 2][c] += off * 1 / 16;
-            }
-        }
-        std::swap(here, below);
-        std::ranges::fill(below, std::array<float, 3>{});
     }
     return out;
 }

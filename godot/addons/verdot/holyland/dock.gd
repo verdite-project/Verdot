@@ -17,6 +17,7 @@ const Record := preload("holyland_record.gd")
 const Space := preload("map_space.gd")
 const StoryFileEditing := preload("../story/editing/story_file_editing.gd")
 const StoryKit := preload("story/kit.gd")
+const TitleEditing := preload("../title/title_editing.gd")
 const STORY_SAVED_EVERY_S := 1.0
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
@@ -24,6 +25,7 @@ const REACH := 30.0          # how far ahead of the camera a new thing is put at
 var undo: EditorUndoRedoManager
 var game := Game.new()
 var story := StoryFileEditing.new(StoryKit.new())
+var title := TitleEditing.new(StoryKit.new())
 
 var _maps := ItemList.new()
 var _map_filter := LineEdit.new()
@@ -60,6 +62,7 @@ func _init() -> void:
 	story_timer.wait_time = STORY_SAVED_EVERY_S
 	story_timer.autostart = true
 	story_timer.timeout.connect(save_story)
+	story_timer.timeout.connect(save_title)
 	add_child(story_timer)
 
 
@@ -722,6 +725,9 @@ func _mod_tab() -> Control:
 	var tell := _button("Story", edit_story)
 	tell.tooltip_text = "What happens in the mod: talks, events and shops, without a script"
 	tab.add_child(tell)
+	var look := _button("Title", edit_title)
+	look.tooltip_text = "The picture and music of the title, and which of the game's logos, opening and ending are left out"
+	tab.add_child(look)
 	tab.add_child(_button("Add Sample Maps", _add_samples))
 	tab.add_child(_button("Make Mod...", func() -> void:
 		var typed := {}
@@ -732,6 +738,17 @@ func _mod_tab() -> Control:
 			return
 		_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.hlmod ; Holyland mod"], _make_package)))
 	return tab
+
+
+## Shows the mod's title in the Inspector
+func edit_title() -> void:
+	EditorInterface.inspect_object(title.title())
+	say("The title is in the Inspector. It is saved as you change it.")
+
+
+func save_title() -> void:
+	for line in title.save():
+		say("Title: %s" % line)
 
 
 ## Shows the mod's story in the Inspector
@@ -768,6 +785,7 @@ func _make_package(to: String) -> void:
 		EditorInterface.save_scene()
 	write_content()
 	save_story()
+	save_title()
 	var problem := ModFiles.make_package(to)
 	say(problem if problem != "" else "Made %s. Drop it on Holyland's window to install it." % to)
 

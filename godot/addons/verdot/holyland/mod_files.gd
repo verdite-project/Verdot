@@ -9,7 +9,7 @@ const DETAILS: Array[String] = ["name", "version", "author", "description"]
 
 ## The mod's folder: the only one there is, or "my-mod" until there is one
 static func folder() -> String:
-	for name in DirAccess.get_directories_at(MODS):
+	for name in DirAccess.get_directories_at(MODS) if DirAccess.dir_exists_absolute(MODS) else PackedStringArray():
 		if not name.begins_with("."):
 			return MODS.path_join(name)
 	return MODS.path_join("my-mod")
@@ -73,7 +73,7 @@ static func set_start_map(map: int) -> bool:
 ## Zips the mod's folder as a .hlmod. What went wrong, "" when nothing did.
 static func make_package(to: String) -> String:
 	var files := _files_in(folder())
-	if not Array(files).any(func(file: String) -> bool: return file.begins_with("maps/") or file == "content.json" or file.ends_with(".gd")):
+	if not Array(files).any(func(file: String) -> bool: return file.begins_with("maps/") or file in ["content.json", "story.json"] or file.ends_with(".gd")):
 		return "There is nothing in the mod yet: change a map and save it, make an item or write a script."
 	var zip := ZIPPacker.new()
 	var error := zip.open(to)

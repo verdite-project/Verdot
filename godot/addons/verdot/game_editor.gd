@@ -1,5 +1,5 @@
 ## One game's part of Verdot: what a project for that game has in the editor. Each game has its own, in its own folder
-## (games.gd), and shares nothing with the others' but this interface. The plugin calls it.
+## (games.gd), and shares nothing with the others' but this interface and what all stories have in common (story/). The plugin calls it.
 @tool
 @abstract
 extends RefCounted

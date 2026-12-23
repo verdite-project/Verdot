@@ -37,6 +37,7 @@ func _run() -> void:
 	await _items(dock)
 	await _creatures(dock)
 	await _magic_and_objects(dock)
+	await _story(dock)
 	_old_scenes()
 	if OS.get_environment("TEST_PLAY") != "":
 		await _play(dock)
@@ -375,6 +376,33 @@ func _magic_and_objects(dock: Dock) -> void:
 	var again := _record_named(dock.current_map(), "Gate")
 	_check("  opened again, it still has it", again != null and again.get("behaviour") != null
 			and again.get("behaviour").resource_path == script)
+
+
+# A story made in the Inspector: what is written, and read again as it was
+func _story(dock: Dock) -> void:
+	var file := ModFiles.folder() + "/story.json"
+	var by_hand := {"format": 1.0, "note": "mine", "events": [{"when": "map_entered", "map": 2.0, "once": true,
+			"if": [{"is": "has", "item": 6.0}], "do": [{"do": "say", "text": "Hello"}, {"do": "warp", "map": 0.0, "position": [100.0, 200.0, -300.0], "heading": 90.0},
+				{"do": "screen", "screen": "smith"}, {"do": "shop", "shop": "smithy"}]}],
+			"shops": {"smithy": {"sells": [{"item": "moon_blade", "price": 3.0}]}}, "people": [{"creature": "smith", "does": "follow"}]}
+	MapChanges.write(file, by_hand)
+	dock.edit_story()
+	var story: HolylandStory = dock.story.story()
+	_check("a story written by hand opens as it is: %s" % JSON.stringify(story.to_json()), JSON.parse_string(JSON.stringify(story.to_json())) == by_hand)
+	var event := story.events[0]
+	_check("  an item with its name: %s" % event.get("if")[0].get("item"), String(event.get("if")[0].get("item")).begins_with("6 "))
+	_check("  a map with its name: %s" % event.get("map"), String(event.get("map")).begins_with("2 "))
+	_check("  a place in metres", event.get("do")[1].get("position") == Vector3(1, -2, 3) and event.get("do")[1].get("heading") == -90.0)
+	var step := HolylandStoryStep.new()
+	step.set("do", "sound")
+	step.set("sound", 5)
+	event.get("do").append(step)
+	event.set("map", "")
+	await get_tree().create_timer(Dock.STORY_SAVED_EVERY_S + 0.5).timeout
+	var saved: Dictionary = MapChanges.read(file).events[0]
+	_check("what is changed in the Inspector is written by itself: %s" % saved, saved.do[4] == {"do": "sound", "sound": 5.0} and not saved.has("map"))
+	DirAccess.remove_absolute(file)
+	dock.story.story()
 
 
 # A sword of two boxes standing up, its hand and edge marked, as a .glb

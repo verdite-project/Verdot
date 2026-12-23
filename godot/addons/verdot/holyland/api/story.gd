@@ -58,6 +58,11 @@ func _metres(length: float) -> float:
 	return length / CENTIMETRES
 
 
+# (an empty line would begin another page)
+func _paragraph() -> String:
+	return "\n"
+
+
 func _creatures() -> Array:
 	return game.enemies()
 

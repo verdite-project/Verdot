@@ -74,6 +74,8 @@ func make_mod() -> bool:
 
 ## "284 HERB" is the game's item 284, "moon_blade" the mod's own
 func name_shown(given: Variant, what: String) -> String:
+	if not given is String and given < 0: # (any)
+		return ""
 	return given if given is String else line_of(int(given), title_of(int(given), what))
 
 

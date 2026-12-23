@@ -15,11 +15,15 @@ const OwnMap := preload("own/own_map.gd")
 const OwnMapFiles := preload("own/own_map_files.gd")
 const Record := preload("holyland_record.gd")
 const Space := preload("map_space.gd")
+const StoryFileEditing := preload("../story/editing/story_file_editing.gd")
+const StoryKit := preload("story/kit.gd")
+const STORY_SAVED_EVERY_S := 1.0
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
 
 var undo: EditorUndoRedoManager
 var game := Game.new()
+var story := StoryFileEditing.new(StoryKit.new())
 
 var _maps := ItemList.new()
 var _map_filter := LineEdit.new()
@@ -52,6 +56,11 @@ func _init() -> void:
 	add_child(_said)
 	game.told.connect(say, CONNECT_DEFERRED)
 	game.stopped.connect(_game_stopped, CONNECT_DEFERRED)
+	var story_timer := Timer.new()
+	story_timer.wait_time = STORY_SAVED_EVERY_S
+	story_timer.autostart = true
+	story_timer.timeout.connect(save_story)
+	add_child(story_timer)
 
 
 func _ready() -> void:
@@ -710,6 +719,9 @@ func _mod_tab() -> Control:
 			say("%s/mod.json cannot be written." % ModFiles.folder()))
 	tab.add_child(_start)
 	_fill_starts()
+	var tell := _button("Story", edit_story)
+	tell.tooltip_text = "What happens in the mod: talks, events and shops, without a script"
+	tab.add_child(tell)
 	tab.add_child(_button("Add Sample Maps", _add_samples))
 	tab.add_child(_button("Make Mod...", func() -> void:
 		var typed := {}
@@ -720,6 +732,17 @@ func _mod_tab() -> Control:
 			return
 		_choose_file(EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.hlmod ; Holyland mod"], _make_package)))
 	return tab
+
+
+## Shows the mod's story in the Inspector
+func edit_story() -> void:
+	EditorInterface.inspect_object(story.story())
+	say("The story is in the Inspector. It is saved as you change it.")
+
+
+func save_story() -> void:
+	for line in story.save():
+		say("Story: %s" % line)
 
 
 func _add_samples() -> void:
@@ -744,6 +767,7 @@ func _make_package(to: String) -> void:
 	if EditorInterface.get_edited_scene_root() is HolylandMap:
 		EditorInterface.save_scene()
 	write_content()
+	save_story()
 	var problem := ModFiles.make_package(to)
 	say(problem if problem != "" else "Made %s. Drop it on Holyland's window to install it." % to)
 

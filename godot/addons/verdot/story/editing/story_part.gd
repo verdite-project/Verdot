@@ -59,6 +59,8 @@ func to_json() -> Dictionary:
 		var is_needed: bool = _fields()[field][1] is String and _fields()[field][1] == Kinds.REQUIRED
 		if is_needed or values.has(field):
 			var written: Variant = _written(_value(field), _fields()[field][0])
+			if not is_needed and written is String and written == "" and _kit().NAMED.has(_fields()[field][0]):
+				continue # (none chosen)
 			if is_needed or typeof(written) != typeof(_fields()[field][1]) or written != _fields()[field][1]:
 				out[field] = written
 	return out.merged(others)

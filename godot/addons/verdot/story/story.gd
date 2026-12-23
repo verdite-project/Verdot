@@ -178,6 +178,11 @@ func _talk(_title: String, text: String, choices: PackedStringArray = []) -> int
 	return await game.choose(text, choices)
 
 
+# What is between two paragraphs
+func _paragraph() -> String:
+	return "\n\n"
+
+
 # Who speaks when a step does not say
 func _speaker(_creature: Object) -> String:
 	return ""
@@ -347,7 +352,7 @@ func _do_shop(step: Dictionary, about: About) -> void:
 				lines.append("Sell %s   %d" % [_item_title(goods.item), goods.price])
 				deals.append(_buy_from_player.bind(shop, goods, title))
 		lines.append("Leave")
-		var words := "%s\n\n%s" % [_filled(shop.text), _money(shop)]
+		var words := _filled(shop.text) + _paragraph() + _money(shop)
 		var taken: int = await _talk(title, words.strip_edges(), lines)
 		if taken < 0 or taken >= deals.size():
 			return

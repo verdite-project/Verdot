@@ -14,7 +14,9 @@ add_library(verdot_xiph STATIC
     ${VERDOT_XIPH}/libvorbis/res0.c ${VERDOT_XIPH}/libvorbis/sharedbook.c ${VERDOT_XIPH}/libvorbis/smallft.c
     ${VERDOT_XIPH}/libvorbis/synthesis.c ${VERDOT_XIPH}/libvorbis/vorbisfile.c ${VERDOT_XIPH}/libvorbis/window.c)
 target_include_directories(verdot_xiph SYSTEM PUBLIC ${VERDOT_XIPH}/libogg ${VERDOT_XIPH}/libvorbis)
-target_compile_options(verdot_xiph PRIVATE -w) # (as they are)
+# as they are: with no warnings, and in a build with UBSan without its check of shifts (they shift 1s into an int's sign, which is meant)
+get_target_property(VERDOT_XIPH_FILES verdot_xiph SOURCES)
+set_source_files_properties(${VERDOT_XIPH_FILES} PROPERTIES COMPILE_OPTIONS "-w;-fno-sanitize=shift")
 
 add_library(verdot_sound STATIC file_sounds.cpp recording.cpp)
 target_include_directories(verdot_sound PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -29,7 +31,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
             target_compile_options(${target} PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=undefined)
             target_link_options(${target} PUBLIC -fsanitize=address,undefined)
         endforeach()
-        target_compile_options(verdot_xiph PRIVATE -fno-sanitize=shift) # (it shifts 1s into an int's sign; what comes of it is meant)
     endif()
     enable_testing()
     add_executable(file_sounds_test tests/file_sounds_test.cpp)

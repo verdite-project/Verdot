@@ -132,10 +132,10 @@ func creatures() -> Array[ZeptarCreature]:
 
 
 ## Brings one of the area's creatures into play, where it belongs: its place in the area's list, or a mod's own by name,
-## "my-mod/guard". False when there is none or it is in play
-## already. Its model may take a moment to load. In on_area_entered, wait a second first: the area is still being filled.
-func spawn(place: Variant) -> bool:
-	return GameLink.yes("spawn", [place])
+## "my-mod/guard". `at`, in metres, is where it comes instead, facing the player, from where it may walk through all of the area. False
+## when there is none or it is in play already. Its model may take a moment to load. In on_area_entered, wait a second first: the area is still being filled.
+func spawn(place: Variant, at: Variant = null) -> bool:
+	return GameLink.yes("spawn", [place] if at == null else [place, at])
 
 
 ## The items lying about in the area now: its own, what mods put there and what was dropped

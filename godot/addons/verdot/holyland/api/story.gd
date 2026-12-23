@@ -202,6 +202,10 @@ func _do_run_script(step: Dictionary, _about: About) -> void:
 	game.run_script(step.script)
 
 
+func _do_spawn(step: Dictionary, _about: About) -> void:
+	game.spawn(step.enemy, null if step.position.is_empty() else _place(step.position))
+
+
 func _do_screen(step: Dictionary, _about: About) -> void:
 	match step.screen:
 		"trade": game.open_trade(step.trader)

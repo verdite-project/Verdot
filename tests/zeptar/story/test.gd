@@ -169,7 +169,7 @@ func _steps() -> void:
 		{"do": "say", "text": "Hello, {n} rats"}, {"do": "say", "title": "Me", "text": "x"}, {"do": "notice", "text": "{n}!"},
 		{"do": "show_text", "name": "count", "text": "{n}"}, {"do": "give", "item": "blade", "count": 2}, {"do": "take", "item": "blade"},
 		{"do": "give", "item": "not_there"}, {"do": "flag", "flag": 3}, {"do": "warp", "area": "yard"}, {"do": "warp", "area": 5, "heading": 1024}.merged(here),
-		{"do": "sound", "sound": 9}, {"do": "wait", "seconds": 2}, {"do": "open"}, {"do": "open", "object": "gate"}, {"do": "remove", "object": 4}, {"do": "spawn", "creature": "smith"},
+		{"do": "sound", "sound": 9}, {"do": "wait", "seconds": 2}, {"do": "open"}, {"do": "open", "object": "gate"}, {"do": "remove", "object": 4}, {"do": "spawn", "creature": "smith"}, {"do": "spawn", "creature": "smith", "position": [1000, -2000, 3000]},
 		{"do": "face_player"}, {"do": "walk", "seconds": 0.2}.merged(here), {"do": "hurt", "by": 5}, {"do": "kill", "creature": "man"},
 		{"do": "kill", "creature": "nobody"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10, "mp": 500}, {"do": "raise", "attribute": "speed", "by": 2},
 		{"do": "equip", "item": "blade"}, {"do": "equip", "item": "not_there"}, {"do": "take_off", "item": "blade"}, {"do": "afflict", "ailment": "poison", "seconds": 1.5, "strength": 2}, {"do": "cure", "ailment": "acid_ward"},
@@ -185,7 +185,7 @@ func _steps() -> void:
 	_check("the flag", _flags == {3: true})
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4!", "show_text tale count 4 500 150", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
-			"object_open 69641", "object_remove 69636", "spawn tale/smith", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
+			"object_open 69641", "object_remove 69636", "spawn tale/smith", "spawn tale/smith (1.0, 2.0, -3.0)", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
 			"creature_act 7 3", "wait 0.1", "creature_turn 7 1838 false", "creature_roam 7", "creature_act 7 3", "wait 0.1", "creature_hurt 7 5", "creature_hurt 7 32767",
 			"player_set mp 2", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2",
 			"player_equip tale/blade -1", "player_take_off 3", "player_afflict 0 1500 2", "player_cure 11"]

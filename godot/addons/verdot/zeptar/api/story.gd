@@ -109,7 +109,7 @@ func _do_remove(step: Dictionary, about: About) -> void:
 
 
 func _do_spawn(step: Dictionary, _about: About) -> void:
-	game.spawn(_thing(step.creature))
+	game.spawn(_thing(step.creature), null if step.position.is_empty() else _place(step.position))
 
 
 func _do_face_player(step: Dictionary, about: About) -> void:

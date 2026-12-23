@@ -38,7 +38,7 @@ const STEPS := {
 	"wait": {"seconds": [REAL, REQUIRED]},
 	"open": {"object": [OBJECT, ""]},
 	"remove": {"object": [OBJECT, ""]},
-	"spawn": {"creature": [CREATURE, REQUIRED]},
+	"spawn": {"creature": [CREATURE, REQUIRED], "position": [PLACE, []]},
 	"face_player": {"creature": [CREATURE, ""]},
 	"walk": {"creature": [CREATURE, ""], "position": [PLACE, REQUIRED], "seconds": [REAL, 10.0]},
 	"hurt": {"creature": [CREATURE, ""], "by": [NUMBER, REQUIRED]},

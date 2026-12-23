@@ -60,6 +60,7 @@ const STEPS := {
 	"wait": {"seconds": [REAL, REQUIRED]},
 	"signal": {"object": [NUMBER, ANY], "on": [YES, true]},
 	"run_script": {"script": [NUMBER, REQUIRED]},
+	"spawn": {"enemy": [NUMBER, REQUIRED], "position": [PLACE, []]},
 	"face_player": {"creature": [CREATURE, ""]},
 	"walk": {"creature": [CREATURE, ""], "position": [PLACE, REQUIRED], "seconds": [REAL, 10.0]},
 	"hurt": {"creature": [CREATURE, ""], "by": [NUMBER, REQUIRED]},

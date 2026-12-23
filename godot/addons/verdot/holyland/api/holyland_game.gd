@@ -108,6 +108,14 @@ func enemies() -> Array[HolylandEnemy]:
 	return out
 
 
+## Brings an enemy of the map's into play, or back from death: by its number (the one Verdot's map gives it; HolylandEnemy.number).
+## `at` is where, in metres, and it faces the player from there; left out, it comes where it belongs, or where it was last brought.
+## Its model may take a moment to load, and on_enemy_appeared tells when it has come. False when the map has none of that number, or
+## it is in play already. For one that waits for this, choose "When a script starts it" for "Start" on Verdot's map.
+func spawn(number: int, at: Variant = null) -> bool:
+	return GameLink.yes("spawn", [number] if at == null else [number, at])
+
+
 ## An object of a map's, by its row there (the number Verdot's map gives it); of the map the player is in when none is given
 func object(row: int, in_map := -1) -> HolylandObject:
 	return HolylandObject.new((map() if in_map < 0 else in_map) * HolylandObject.ROWS + row)

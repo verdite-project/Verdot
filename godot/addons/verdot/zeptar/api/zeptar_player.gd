@@ -132,7 +132,8 @@ func hold_magic(magic: Variant, hand := Hand.RIGHT) -> bool:
 
 
 ## Lets go the magic a hand holds, for no MP and without the gauge; its ring wears as from any cast. on_magic_cast is not told, a magic's
-## on_shot is. False when the hand holds none, or its last one is still going out.
+## on_shot is. False when the hand holds none, also for a moment after hold_magic, or its
+## last one is still going out.
 func launch(hand := Hand.RIGHT) -> bool:
 	return GameLink.yes("player_launch", [hand])
 

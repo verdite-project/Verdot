@@ -23,6 +23,14 @@ var max_hp: int:
 var kind: int:
 	get:
 		return _number("enemy_kind")
+## The kind's name: "my-mod/bone_lord", or its number for one of the game's own
+var kind_name: String:
+	get:
+		return GameLink.text("enemy_kind_name", [handle])
+## Its row in its map's enemies (the number Verdot's map gives it): the same each time the map is entered
+var number: int:
+	get:
+		return _number("enemy_number")
 ## Where it stands, in metres
 var position: Vector3:
 	get:

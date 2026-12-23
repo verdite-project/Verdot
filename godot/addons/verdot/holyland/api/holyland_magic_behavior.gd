@@ -16,3 +16,8 @@ func on_cast() -> void:
 ## It hurt an enemy: hit.target is the enemy, hit.attacker the player
 func on_hit(_hit: HolylandHit) -> void:
 	pass
+
+
+## The player is about to cast it: cast.cost and cast.refused may be changed
+func on_casting(_cast: HolylandCast) -> void:
+	pass

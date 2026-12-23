@@ -30,3 +30,13 @@ func on_death() -> void:
 ## none, it stands. Not called for other kinds, whose own code acts.
 func on_think() -> void:
 	pass
+
+
+## The player is about to hurt it by hit.damage, which may be changed (0: not hurt)
+func on_hurting(_hit: HolylandHit) -> void:
+	pass
+
+
+## The player uses it, facing it
+func on_used(_talk: HolylandTalk) -> void:
+	pass

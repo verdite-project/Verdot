@@ -27,6 +27,16 @@ var position: Vector3:
 		return at if at is Vector3 else Vector3()
 
 
+## What it is: the game's number for the kind, as Verdot's Inspector shows it (4 a chest, 21 a barrel or a pot)
+var kind: int:
+	get:
+		return GameLink.number("object_kind", [number])
+## Whether a door, a chest or a lid is open
+var open: bool:
+	get:
+		return GameLink.yes("object_open", [number])
+
+
 func _init(of := 0) -> void:
 	number = of
 

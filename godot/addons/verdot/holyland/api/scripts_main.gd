@@ -27,6 +27,8 @@ var _magic_hit := [] # [enemy handle, the magic's name] of the magic hit told la
 var _saves := {} # mod id -> its save
 var _kept := {} # saves of mods that are not here now, written again as they were
 var _waits: Array[Wait] = []
+var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
+var _talking := false # it has it
 var _errors := {} # behaviour -> errors so far
 var _running: HolylandBehavior # the one being called, for the errors' logger
 var _failures: Array = [] # [where, the behaviour running then], from the logger, to be counted after the call
@@ -37,6 +39,12 @@ var _errors_logger: Errors
 class Wait:
 	signal done
 	var seconds: float
+
+
+class Talk:
+	signal answered(choice: int)
+	var words: String
+	var choices: String
 
 
 class Errors extends Logger:
@@ -91,6 +99,7 @@ func stop() -> void:
 	OS.remove_logger(_errors_logger)
 	_errors_logger = null
 	_waits.clear()
+	_talks.clear()
 	_behaviours.clear()
 	_of_item.clear()
 	_of_magic.clear()
@@ -99,9 +108,11 @@ func stop() -> void:
 	_errors.clear()
 
 
-## What happens in the game (PortVerdotEvent's order); a, b, c, d: its numbers
-func event(what: int, a := 0, b := 0, c := 0, d := 0) -> void:
+## What happens in the game (PortVerdotEvent's order); a, b, c, d: its numbers. For those the game asks about before it does them, the
+## answer; else null.
+func event(what: int, a := 0, b := 0, c := 0, d := 0) -> Variant:
 	var started := Time.get_ticks_usec()
+	var answer: Variant = null
 	match what:
 		0: _frame(a / 60.0)
 		1: _loaded()
@@ -111,22 +122,39 @@ func event(what: int, a := 0, b := 0, c := 0, d := 0) -> void:
 			_tell(_behaviours, "on_map_entered", [a])
 		3: _item_used(a)
 		4: _weapon_hit(a, b, c, d != 0)
-		5: _player_hit(a)
-		6: _creature_came(a, b)
+		5: _player_hit(a, b)
+		6:
+			_tell(_mod_behaviours(), "on_enemy_appeared", [HolylandEnemy.new(b)])
+			_creature_came(a, b)
 		7:
 			_creatures.erase(a)
 			_kinds.erase(a)
 		8: _enemy_hurt(a, b, c != 0, d != 0)
 		9: _magic_cast(a)
 		10: _magic_hit_enemy(a, b, c, d != 0)
-		11: _tell(_object(a), "on_use", [])
+		11: answer = _object_used(a)
 		12: _tell(_object(a), "on_signal", [b])
 		13: _tell(_object(a), "on_struck", ["" if b < 0 else _magic_name(b)])
 		14:
 			if _creatures.has(a):
 				_tell([_creatures[a]], "on_think", [])
+		15: answer = _enemy_hurting(a, b, c != 0, d)
+		16: answer = _player_hurting(a, b)
+		17: answer = _magic_casting(a, b)
+		18: answer = _item_using(a, b != 0)
+		19: answer = _enemy_used(a, b != 0)
+		20: _tell(_mod_behaviours(), "on_item_picked_up", [_name_of(a)])
+		21: _talk_answered(a)
+		22: _enemy_died(a)
 	_count_failures()
 	_say_if_slow(Time.get_ticks_usec() - started)
+	return answer
+
+
+## The player pressed a key of a mod's
+func key_pressed(mod: String, key: String) -> void:
+	_tell(_mod_behaviours().filter(func(b: HolylandBehavior) -> bool: return b.mod_id == mod), "on_key_pressed", [key])
+	_count_failures()
 
 
 ## Each mod's save as JSON ({"<mod>": {...}}), those of mods not here now as they were
@@ -155,6 +183,7 @@ func load_json(text: String) -> void:
 ## Every behaviour made again from its file (Verdot's Play Here, when a script changed); `save` is kept
 func reload() -> void:
 	_waits.clear() # (first: what holds a behaviour stops Godot reloading its script)
+	_forget_talks()
 	_errors.clear()
 	_behaviours.clear()
 	_of_item.clear()
@@ -178,6 +207,39 @@ func wait(seconds: float) -> Signal:
 	waiting.seconds = seconds
 	_waits.append(waiting)
 	return waiting.done
+
+
+## Words, and choices with one on each line, for the message box when its turn comes: the choice taken
+func talk(words: String, choices: String) -> int:
+	var asked := Talk.new()
+	asked.words = words
+	asked.choices = choices
+	_talks.append(asked)
+	return await asked.answered
+
+
+# The first talk waiting put in the box, unless the game has it in use (then at a later frame)
+func _open_talk() -> void:
+	if _talking or _talks.is_empty():
+		return
+	var opened: Variant = host.call("talk_open", _talks[0].words, _talks[0].choices)
+	if opened == true:
+		_talking = true
+	elif opened == null: # (it cannot be shown: the log says why)
+		_talks.pop_front().answered.emit(-1)
+
+
+func _talk_answered(choice: int) -> void:
+	if not _talking: # (its scripts are gone: loaded again since)
+		return
+	_talking = false
+	_talks.pop_front().answered.emit(choice)
+
+
+# One in the box stays there until the player closes it, and nobody hears its answer
+func _forget_talks() -> void:
+	_talks.clear()
+	_talking = false
 
 
 func _make_behaviours() -> void:
@@ -249,10 +311,13 @@ func _frame(seconds: float) -> void:
 			waiting.done.emit()
 	_tell(_behaviours.filter(_in_play), "on_frame", [seconds])
 	_tell(_creatures.values(), "on_frame", [seconds])
+	_open_talk()
 
 
 func _loaded() -> void:
 	_waits.clear()
+	_forget_talks()
+	host.call("clear_texts")
 	_tell(_behaviours, "on_loaded", [])
 
 
@@ -310,6 +375,8 @@ func _creature_came(kind: int, handle: int) -> void:
 func _enemy_hurt(handle: int, damage: int, killed: bool, by_weapon: bool) -> void:
 	var magic: String = _magic_hit[1] if not _magic_hit.is_empty() and _magic_hit[0] == handle else ""
 	_magic_hit = []
+	if killed:
+		_tell(_mod_behaviours(), "on_enemy_killed", [HolylandEnemy.new(handle)])
 	if not _creatures.has(handle):
 		return
 	var creature: HolylandCreatureBehavior = _creatures[handle]
@@ -327,8 +394,83 @@ func _enemy_hurt(handle: int, damage: int, killed: bool, by_weapon: bool) -> voi
 		_tell([creature], "on_death", [])
 
 
-func _player_hit(damage: int) -> void:
+# Without a blow: a script took its HP, or the game did
+func _enemy_died(handle: int) -> void:
+	_tell(_mod_behaviours(), "on_enemy_killed", [HolylandEnemy.new(handle)])
+	if _creatures.has(handle):
+		_tell([_creatures[handle]], "on_death", [])
+
+
+func _object_used(number: int) -> int:
+	var used := HolylandObjectUse.new()
+	used.object = HolylandObject.new(number)
+	for behaviour: HolylandObjectBehavior in _object(number):
+		_tell([behaviour], "on_use", [])
+		used.game_uses = behaviour.game_uses
+	_tell(_mod_behaviours(), "on_object_used", [used])
+	return int(used.game_uses)
+
+
+func _enemy_hurting(handle: int, damage: int, by_weapon: bool, row: int) -> int:
 	var hit := HolylandHit.new()
+	hit.attacker = _player
+	hit.target = HolylandEnemy.new(handle)
+	hit.damage = damage
+	hit.by_weapon = by_weapon
+	if by_weapon:
+		hit.item = _player.weapon()
+	if row >= 0:
+		hit.magic = _magic_name(row)
+	if _creatures.has(handle):
+		_tell([_creatures[handle]], "on_hurting", [hit])
+	_tell(_mod_behaviours(), "on_enemy_hurting", [hit])
+	return maxi(hit.damage, 0)
+
+
+func _player_hurting(damage: int, enemy: int) -> int:
+	var hit := HolylandHit.new()
+	hit.attacker = HolylandEnemy.new(enemy) if enemy >= 0 else null
+	hit.target = _player
+	hit.damage = damage
+	_tell(_mod_behaviours(), "on_player_hurting", [hit])
+	return maxi(hit.damage, 0)
+
+
+# The MP it is to take, -1 when it is not to be cast
+func _magic_casting(row: int, cost: int) -> int:
+	var cast := HolylandCast.new()
+	cast.magic = _magic_name(row)
+	cast.cost = cost
+	if _of_magic.has(row):
+		_tell([_of_magic[row]], "on_casting", [cast])
+	_tell(_mod_behaviours(), "on_magic_casting", [cast])
+	return -1 if cast.refused else cast.cost
+
+
+# PortVerdotUse: 0 kept, 1 used up, 2 refused
+func _item_using(number: int, used_up: bool) -> int:
+	var use := HolylandUse.new()
+	use.item = _name_of(number)
+	use.used_up = used_up
+	if _of_item.has(number):
+		_tell([_of_item[number]], "on_using", [use])
+	_tell(_mod_behaviours(), "on_item_using", [use])
+	return 2 if use.refused else int(use.used_up)
+
+
+func _enemy_used(handle: int, talks: bool) -> int:
+	var used := HolylandTalk.new()
+	used.enemy = HolylandEnemy.new(handle)
+	used.game_talks = talks
+	if _creatures.has(handle):
+		_tell([_creatures[handle]], "on_used", [used])
+	_tell(_mod_behaviours(), "on_enemy_used", [used])
+	return int(used.game_talks)
+
+
+func _player_hit(damage: int, enemy: int) -> void:
+	var hit := HolylandHit.new()
+	hit.attacker = HolylandEnemy.new(enemy) if enemy >= 0 else null
 	hit.target = _player
 	hit.damage = damage
 	hit.killed = _player.hp <= 0

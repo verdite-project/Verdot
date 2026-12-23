@@ -4,6 +4,9 @@ extends RefCounted
 
 const GameLink := preload("game_link.gd")
 
+## Where worn things go
+enum Slot { SHIELD, HELM, ARMOR, GAUNTLETS, BOOTS, RING, BRACELET, AMULET }
+
 var hp: int:
 	get:
 		return _number("player_hp")
@@ -25,6 +28,103 @@ var position: Vector3:
 	get:
 		var at: Variant = GameLink.ask("player_position")
 		return at if at is Vector3 else Vector3()
+
+
+## The most HP and MP, strength and magic before what is worn adds to them. Changing one is for good, as a level or a fruit is.
+var base_hp: int:
+	get:
+		return GameLink.number("player_get", ["base_hp"])
+	set(to):
+		GameLink.ask("player_set", ["base_hp", to])
+var base_mp: int:
+	get:
+		return GameLink.number("player_get", ["base_mp"])
+	set(to):
+		GameLink.ask("player_set", ["base_mp", to])
+var base_strength: int:
+	get:
+		return GameLink.number("player_get", ["base_strength"])
+	set(to):
+		GameLink.ask("player_set", ["base_strength", to])
+var base_magic: int:
+	get:
+		return GameLink.number("player_get", ["base_magic"])
+	set(to):
+		GameLink.ask("player_set", ["base_magic", to])
+## Strength and magic now, with what is worn
+var strength: int:
+	get:
+		return GameLink.number("player_get", ["strength"])
+var magic: int:
+	get:
+		return GameLink.number("player_get", ["magic"])
+## 1 to 99. Setting it changes the number alone; gain_experience gives levels as the game does.
+var level: int:
+	get:
+		return GameLink.number("player_get", ["level"])
+	set(to):
+		GameLink.ask("player_set", ["level", to])
+var experience: int:
+	get:
+		return GameLink.number("player_get", ["experience"])
+var gold: int:
+	get:
+		return GameLink.number("player_get", ["gold"])
+	set(to):
+		GameLink.ask("player_set", ["gold", to])
+## Which way the player looks: degrees, 0 to -Z, as a Godot camera
+var heading: float:
+	get:
+		return GameLink.number("player_heading") / 1000.0
+	set(to):
+		GameLink.ask("player_turn", [GameLink.turn_of(to)])
+
+
+## Experience, as for a kill, and the levels it brings
+func gain_experience(amount: int) -> void:
+	GameLink.ask("player_gain_experience", [maxi(amount, 0)])
+
+
+## The item worn in a Slot, by name; "" none
+func equipped(slot: Slot) -> String:
+	return GameLink.text("player_equipped", [slot])
+
+
+## Takes a carried weapon in hand, or puts a carried shield, armour or ring on, as the equipment screen does. False when it is neither or not
+## carried.
+func equip(item: Variant) -> bool:
+	return GameLink.yes("equip", [HolylandGame.item_name(item)])
+
+
+## Uses a carried item at the next frame, as from the menu; the mods' scripts are told of it. False when it is not carried.
+func use(item: Variant) -> bool:
+	return GameLink.yes("use_item", [HolylandGame.item_name(item)])
+
+
+## The magic in the left hand, a number of the game's; 0 none
+func magic_in_hand() -> int:
+	return GameLink.number("magic_in_hand")
+
+
+## Takes a learned spell of the game's in the left hand, "" none. False when it is not learned, or not one for the hand.
+func hold_magic(what: Variant) -> bool:
+	return GameLink.yes("hold_magic", [str(what)])
+
+
+## The level the player has a magic's spell at, 0 not learned: a number of the game's own ("12"; three to a spell)
+func magic_level(of: Variant) -> int:
+	return GameLink.number("magic_level", [str(of)])
+
+
+## Teaches a magic's spell, and those before it in its school. False for one that is not learned: a mod's, or an item's
+func teach(what: Variant) -> bool:
+	return GameLink.yes("teach_magic", [str(what)])
+
+
+## Casts a magic, any there is: "my-mod/blood_bolt" too. False when the player cannot now: too little MP, or the gauge still filling. No
+## script is told of it.
+func cast(what: Variant) -> bool:
+	return GameLink.yes("cast_magic", [str(what)])
 
 
 ## HP back, to max_hp at most

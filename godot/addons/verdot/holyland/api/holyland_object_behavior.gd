@@ -6,6 +6,8 @@ extends HolylandBehavior
 
 ## The object
 var object: HolylandObject
+## Whether the game does what it does with it when the player uses it: set false, a door stays shut unless the script opens it
+var game_uses := true
 
 
 ## The player used it: the use button, facing it

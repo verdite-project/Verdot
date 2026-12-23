@@ -10,3 +10,8 @@ var item := ""
 ## The player used it (carried items)
 func on_use() -> void:
 	pass
+
+
+## The player is about to use it: use.used_up and use.refused may be changed
+func on_using(_use: HolylandUse) -> void:
+	pass

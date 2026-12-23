@@ -10,6 +10,27 @@ func notice(text: String, seconds := 4.0) -> void:
 	GameLink.ask("notice", [text, seconds])
 
 
+## Shows words in the game's message box, typed out as its people's are, the game held still; they go on over as many pages as they
+## need. `await game.say("...")` carries on once the player has read them. Those asked for at once are shown one after another.
+func say(words: String) -> void:
+	await choose(words)
+
+
+## The same with choices under the end of the words (16 at most, a line each). Gives the place of the one the player takes, from 0; -1
+## when they close it with none: `if await game.choose("Pray?", ["Yes", "No"]) == 0:`. A save loaded or the scripts reloaded
+## meanwhile: it never comes back.
+func choose(words: String, choices: PackedStringArray = []) -> int:
+	var scripts := GameLink.scripts()
+	if scripts == null:
+		return -1
+	return await scripts.talk(words, "\n".join(choices))
+
+
+## A line in the game's log
+func log(text: String) -> void:
+	GameLink.ask("log", [text])
+
+
 ## Gives the player `count` of an item (one of a weapon or worn item): a HolylandItem of the mod's, a name
 ## ("my-mod/blood_gem"), or the number of one of the game's own. False when there is no such item now.
 func give(item: Variant, count := 1) -> bool:
@@ -22,10 +43,132 @@ func count_of(item: Variant) -> int:
 	return count if count is int else 0
 
 
+## Takes them away; false, and none are taken, when the player has fewer
+func take(item: Variant, count := 1) -> bool:
+	return GameLink.yes("take", [item_name(item), count])
+
+
+## What the menus call an item
+func item_title(item: Variant) -> String:
+	return GameLink.text("item_title", [item_name(item)])
+
+
+## What the menus call a magic: "my-mod/blood_bolt", or a number of the game's own
+func magic_title(magic: Variant) -> String:
+	return GameLink.text("magic_title", [str(magic)])
+
+
 ## The map the player is in, by its number now
 func map() -> int:
 	var number: Variant = GameLink.ask("map")
 	return number if number is int else -1
+
+
+## What the automap calls a map; "" when it has no name
+func map_title(of: int) -> String:
+	return GameLink.text("map_title", [of])
+
+
+## Takes the player to a place (metres, where the feet stand), with the game's own fade when it is in another map. heading: degrees, 0
+## looks to -Z, as a Godot camera does. False while the player is on the way to another map already.
+func warp(to_map: int, place: Vector3, heading := 0.0) -> bool:
+	return GameLink.yes("warp", [to_map, place, GameLink.turn_of(heading)])
+
+
+## The same to where one comes into a map: its start
+func enter(to_map: int) -> bool:
+	return GameLink.yes("enter", [to_map])
+
+
+## The enemies, and the game's people, alive in play now
+func enemies() -> Array[HolylandEnemy]:
+	var out: Array[HolylandEnemy] = []
+	for handle in GameLink.text("enemies").split(",", false):
+		out.append(HolylandEnemy.new(int(handle)))
+	return out
+
+
+## An object of a map's, by its row there (the number Verdot's map gives it); of the map the player is in when none is given
+func object(row: int, in_map := -1) -> HolylandObject:
+	return HolylandObject.new((map() if in_map < 0 else in_map) * HolylandObject.ROWS + row)
+
+
+## All the objects of the map the player is in, hidden and used up ones too
+func objects() -> Array[HolylandObject]:
+	var out: Array[HolylandObject] = []
+	for row in GameLink.number("object_count"):
+		out.append(object(row))
+	return out
+
+
+## The game's banks of sounds: those of every map, those of the map the player is in, and the menus'
+const SOUND_BANKS: PackedStringArray = ["common", "map", "menu"]
+
+
+## One of the game's sounds, 0 to 127, of a bank of SOUND_BANKS. volume: percent, for the map's
+func play_sound(sound: int, bank := "common", volume := 100) -> void:
+	GameLink.ask("play_sound", [bank, sound, volume])
+
+
+## The same heard from a place, "common" or "map"
+func play_sound_at(place: Vector3, sound: int, bank := "common") -> void:
+	GameLink.ask("play_sound_at", [bank, sound, place])
+
+
+## The disc's music with a number, until the player goes to another map. False when there is none.
+func play_music(number: int) -> bool:
+	return GameLink.yes("play_music", [number])
+
+
+## The story as the game itself keeps it, bytes that the maps' scripts read and write: one of its 64 flags. For a mod's own, use `save`.
+func story_flag(number: int) -> int:
+	return GameLink.number("story", ["flag", number])
+
+
+func set_story_flag(number: int, to := 1) -> void:
+	GameLink.ask("set_story", ["flag", number, to])
+
+
+## One of the story's 1024 values
+func story_value(number: int) -> int:
+	return GameLink.number("story", ["value", number])
+
+
+func set_story_value(number: int, to: int) -> void:
+	GameLink.ask("set_story", ["value", number, to])
+
+
+## One of a map's own 64 flags; of the map the player is in when none is given
+func map_flag(number: int, of_map := -1) -> int:
+	return GameLink.number("story", ["map", map() if of_map < 0 else of_map, number])
+
+
+func set_map_flag(number: int, to := 1, of_map := -1) -> void:
+	GameLink.ask("set_story", ["map", map() if of_map < 0 else of_map, number, to])
+
+
+## Runs a script of the map the player is in, as a switch or a trigger does. False when it runs already.
+func run_script(script: int) -> bool:
+	return GameLink.yes("run_script", [script])
+
+
+func script_running(script: int) -> bool:
+	return GameLink.yes("script_running", [script])
+
+
+## Opens the screen of one of the game's traders, 0 to 4
+func open_trade(trader: int) -> void:
+	GameLink.ask("open_screen", ["trade", trader])
+
+
+## Opens the smith's screen
+func open_smith() -> void:
+	GameLink.ask("open_screen", ["smith", 0])
+
+
+## Opens the screen to save, as a save point does
+func open_save() -> void:
+	GameLink.ask("open_screen", ["save", 0])
 
 
 ## A signal after `seconds` of game time (await game.wait(2.0)). A wait ends without it when the player leaves the

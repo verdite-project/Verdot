@@ -7,7 +7,7 @@ extends RefCounted
 var attacker: Object
 ## Who was struck: a HolylandEnemy, or the HolylandPlayer
 var target: Object
-## The HP it took
+## The HP it took, or is about to take (in on_enemy_hurting, on_player_hurting and on_hurting, where it may be changed)
 var damage := 0
 ## Whether it left the target with no HP
 var killed := false

@@ -30,9 +30,14 @@ Each step ships with an example mod, tests, and a check that old saves and exist
        [x] new player abilities: pace, push, leap (#167, #387); [x] own menus: pictures on the screen, the HUD hidden, menus that
        hold the game (#168, #388); [x] own spell looks: Zeptar's shots in scripts' hands (#169), Holyland's own effects (#389);
        [x] mods' magic learned, held and saved in Holyland (#390; Zeptar has it from rings since #157); [x] equipment that does
-       things: told when it is put on, worn by scripts, ailments given and cured (`feat/own-gear` in both).
-6. [ ] What is left to make more capable: Zeptar's creature book for new kinds; more than four kinds' sounds at a time; own
-       models for Zeptar's magic from glTF; an equal of Holyland's `show_effect`.
+       things: told when it is put on, worn by scripts, ailments given and cured (#170, #391).
+6. [ ] What is left to make more capable:
+     - [x] Zeptar's creature book has pages for new kinds (#171), with the page in Verdot's Inspector.
+     - [x] Scripts and stories bring enemies in where they say (Holyland #392; Zeptar `feat/spawn-at`, with `player.launch` too).
+     - [ ] Own models for Zeptar's magic from glTF (`feat/shot-models`).
+     - [-] More than four kinds' sounds at a time: no. The PlayStation's sound chip names places in its memory with 16 bits, eight
+       bytes apart, so 512 KB is all there can be without another chip; kinds past the fourth are loaded again when they are heard.
+     - [ ] An equal of Holyland's `show_effect` for Zeptar.
 
 Known sizes (Zeptar, decomp/include/game/world/vis.h and item/item_ids.h): 314 item types, `types[16]` and `entries[64]` of
 creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316 bytes of item counts.

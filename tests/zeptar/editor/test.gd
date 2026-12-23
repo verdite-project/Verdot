@@ -40,6 +40,7 @@ func _run() -> void:
 		await _unchanged(dock, int(number))
 	await _changed(dock)
 	await _shared(dock)
+	await _new_items(dock)
 	await _borrowed(dock)
 	await _scripts(dock)
 	_options(dock)
@@ -237,6 +238,72 @@ func _shared(dock: Dock) -> void:
 	sword.set("drawn_with", "")
 	EditorInterface.save_scene()
 	_check("  and one no longer wanted is taken away", not FileAccess.file_exists(second) and FileAccess.file_exists(model))
+
+
+# Items the mod adds, by name: from the dock and as a copy of a node, their files, and in an area
+func _new_items(dock: Dock) -> void:
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	var shared := dock.current_area()
+	_check("a new item is offered with the kinds of item", dock._new_item.visible)
+	var hammer := dock.add_item(shared, _find(shared, "item_types", 3))
+	_check("  it begins as the one selected, under a name of its own", hammer.key != "" and hammer.index == -1 and hammer.copy_of == 3
+			and hammer.get("weight") == _find(shared, "item_types", 3).get("weight") and hammer.get_parent().name == "Items")
+	hammer.set("name_in_files", "Not This")
+	_check("  a name the game refuses is not taken", hammer.key != "Not This")
+	hammer.set("name_in_files", "war_hammer")
+	hammer.set("item_name", "War Hammer")
+	hammer.set("item_description", "Heavy.")
+	hammer.set("price", 9)
+	hammer.set("drawn_with", FIGURE)
+	hammer.set("held_with", FIGURE)
+	hammer.set("menu_picture", "res://models/icon.png")
+	var copy := hammer.duplicate() as Record
+	hammer.get_parent().add_child(copy)
+	copy.owner = shared
+	_check("  a copy of its node is another", copy.key == "war_hammer_2" and copy.copy_of == 3 and copy.get("price") == 9)
+	EditorInterface.save_scene()
+	await _frames(2)
+	var file := ModFiles.folder() + "/shared.json"
+	var json := AreaChanges.read(file)
+	var saved := {"copy_of": 3.0, "name": "War Hammer", "description": "Heavy.", "price": 9.0, "model_file": FIGURE, "held_file": FIGURE,
+			"icon_file": "res://models/icon.png"}
+	_check("  both are saved whole", json.get("new") == {"item_types": {"war_hammer": saved, "war_hammer_2": saved}})
+	var folder := ModFiles.folder() + "/items/war_hammer/"
+	_check("  their files are in folders of their own", ["model.bin", "model.tim", "held.bin", "held.tim", "icon.tim", "icon_wide.tim",
+			"icon_small.tim", "icon_large.tim"].all(func(one: String) -> bool: return FileAccess.file_exists(folder + one)))
+	copy.free()
+	EditorInterface.save_scene()
+	_check("  and go with it", not DirAccess.dir_exists_absolute(ModFiles.folder() + "/items/war_hammer_2") and FileAccess.file_exists(folder + "model.bin"))
+	json = AreaChanges.read(file)
+	json.new.item_types["light_hammer"] = {"copy_of": "war_hammer", "weight": 1.0}
+	json.new.item_types["theirs"] = {"copy_of": "other-mod/thing"}
+	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, json)
+	var light := again.records().filter(func(record: Record) -> bool: return record.key == "light_hammer")[0] as Record
+	_check("  one that is a copy of it is read with all it has", light.copy_of == 3 and light.values == {"price": 9.0, "weight": 1.0} and light.texts.get("items") == "War Hammer")
+	_check("  one of another mod's is kept as it is", AreaChanges.with_the_rest(AreaChanges.of_scene(again, PackedStringArray()), json).new.item_types.get("theirs")
+			== {"copy_of": "other-mod/thing"})
+	again.free()
+
+	dock.open_area(17)
+	await _frames(5)
+	var area := dock.current_area()
+	var choice: Dictionary = _choice(dock, "Item: War Hammer")
+	var lying := dock.add_record(area, choice, Space.position_to_godot([309320, 262144, 257600]))
+	await _frames(2)
+	_check("  it can be put in an area, drawn as it is", lying.values.item == "war_hammer" and lying.title() == "War Hammer" and lying._visual.mesh.get_aabb().size.y > 2.4)
+	var maid := area.records().filter(func(record: Record) -> bool: return record.list == "creatures")[0] as Record
+	var drops: Array = maid.get("drop_items")
+	drops[0] = lying.get("item") # (the Inspector's number for it)
+	maid.set("drop_items", drops)
+	_check("  and be dropped", maid.values.drop_items[0] == "war_hammer" and maid.get("drop_items") == drops)
+	EditorInterface.save_scene()
+	var map := AreaChanges.read(ModFiles.area_file(17))
+	_check("  both by name in the mod", map.added.items.any(func(item: Dictionary) -> bool: return item.item is String and item.item == "war_hammer")
+			and map.changed.creatures.values().any(func(one: Dictionary) -> bool: return one.has("drop_items") and one.drop_items[0] is String))
+	maid.set("drop_items", maid.disc_values().drop_items)
+	lying.free()
+	EditorInterface.save_scene()
 
 
 # A kind of creature of area 1's in area 17

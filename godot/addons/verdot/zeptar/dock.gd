@@ -10,6 +10,7 @@ const Game := preload("game.gd")
 const MadeModels := preload("models/made_models.gd")
 const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
+const NewItems := preload("new_items.gd")
 const ModOptions := preload("mod_options.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
@@ -28,6 +29,7 @@ var options := ModOptions.new()
 var _areas := ItemList.new()
 var _filter := LineEdit.new()
 var _area_part := VBoxContainer.new()
+var _new_item := Button.new() # (the shared kinds' part)
 var _walked := CheckBox.new()
 var _invincible := CheckBox.new()
 var _what := OptionButton.new()
@@ -68,6 +70,7 @@ func current_area() -> Area:
 ## (the plugin, when another scene is shown)
 func show_area(area: Area) -> void:
 	_area_part.visible = area != null and area.number != AreaData.SHARED and area.area_data().problem == ""
+	_new_item.visible = area != null and area.number == AreaData.SHARED and area.area_data().problem == ""
 	_what.clear()
 	if _area_part.visible:
 		_walked.set_pressed_no_signal(area.show_walked)
@@ -108,7 +111,7 @@ func save_area(area: Area) -> void:
 		return
 	var notes := PackedStringArray()
 	var file := ModFiles.area_file(area.number)
-	var changes := AreaChanges.with_other_names(AreaChanges.of_scene(area, notes), AreaChanges.read(file))
+	var changes := AreaChanges.with_the_rest(AreaChanges.of_scene(area, notes), AreaChanges.read(file))
 	for note in notes:
 		say(note)
 	if not AreaChanges.write(file, changes):
@@ -152,6 +155,10 @@ func _areas_tab() -> Control:
 	var behaviour := _button("Behaviour", edit_behaviour)
 	behaviour.tooltip_text = "Opens the selected creature's, object's or item's script, made first when it has none"
 	tab.add_child(behaviour)
+	_new_item.text = "New Item"
+	_new_item.tooltip_text = "Adds an item to the game that starts as the selected one, or as the first"
+	_new_item.pressed.connect(func() -> void: add_item(current_area(), _selected_item(current_area())))
+	tab.add_child(_new_item)
 	tab.add_child(_area_part)
 	_area_part.add_child(HSeparator.new())
 	_walked.text = "Show Collision"
@@ -276,8 +283,8 @@ func _list_kinds(area: Area) -> void:
 				var title := area.creature_title(type) if list == "creatures" else "Object %d" % type
 				_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), title], {"list": list, "of": Record.ADDED, "values": {"type": type}})
 	var like: int = (data.first_with("items", "item").values() + [Record.ADDED])[0]
-	for item: int in SharedKinds.named_items(data):
-		_add_choice("Item: %s (%d)" % [SharedKinds.item_name(data, item), item], {"list": "items", "of": like, "values": {"item": item}})
+	for item: Variant in SharedKinds.named_items(data):
+		_add_choice("Item: %s (%s)" % [SharedKinds.item_name(data, item), item], {"list": "items", "of": like, "values": {"item": item}})
 
 
 func _add_choice(text: String, choice: Dictionary) -> void:
@@ -301,6 +308,29 @@ func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(record)
 	return record
+
+
+## Adds a new item to the shared kinds' scene, a copy of one there, with undo
+func add_item(area: Area, like: Record) -> Record:
+	var record := like.duplicate() as Record
+	undo.create_action("New Item", UndoRedo.MERGE_DISABLE, area)
+	undo.add_do_method(area.folder("item_types"), "add_child", record, true)
+	undo.add_do_property(record, "owner", area)
+	undo.add_do_reference(record)
+	undo.add_undo_method(area.folder("item_types"), "remove_child", record)
+	undo.commit_action()
+	record.name = record.key
+	EditorInterface.get_selection().clear()
+	EditorInterface.get_selection().add_node(record)
+	say("%s is new. Its name, model, picture and what it does are in the Inspector." % record.title())
+	return record
+
+
+func _selected_item(area: Area) -> Record:
+	for node in EditorInterface.get_selection().get_selected_nodes():
+		if node is Record and node.list == NewItems.LIST:
+			return node
+	return area.records().filter(func(record: Record) -> bool: return record.list == NewItems.LIST)[0]
 
 
 ## Adds a creature of a kind another area has; the kind takes a free number here, or the one it has already. Null, and

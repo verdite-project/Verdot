@@ -30,7 +30,7 @@ static func make_main() -> String:
 ## The path of a script for a record that can have one, which the caller gives it; "" when it cannot be made
 static func make_for(record: Record, area: Area) -> String:
 	var data := area.area_data()
-	return _write(data.name_of(record.list, record.all_values(), record.index), Record.BEHAVIOURS[record.list])
+	return _write(record.key if record.key != "" else data.name_of(record.list, record.all_values(), record.index), Record.BEHAVIOURS[record.list])
 
 
 static func _write(title: String, extending: String) -> String:

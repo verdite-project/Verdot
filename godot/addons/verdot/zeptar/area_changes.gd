@@ -6,6 +6,7 @@ extends RefCounted
 const Area := preload("area.gd")
 const ModFiles := preload("mod_files.gd")
 const AreaData := preload("area_data.gd")
+const NewItems := preload("new_items.gd")
 const Record := preload("record.gd")
 const Space := preload("space.gd")
 const NEAR := 0.0006 # metres: more than a scene's file loses, less than a unit of the game's
@@ -41,11 +42,15 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	var added := {}
 	var seen := {}
 	var names := {}
+	var new_items := {}
 	for record in root.records():
 		var difference := difference_of(root, record)
 		if difference.has("behaviour") and difference.behaviour.begins_with("res://"):
 			notes.append("%s: its script is not in the mod's folder, %s, so it is left out." % [record.name, ModFiles.folder()])
 			difference.erase("behaviour")
+		if record.key != "":
+			new_items[record.key] = _new_item(record, difference)
+			continue
 		if record.index == Record.ADDED:
 			if record.is_plain():
 				difference.merge(_whole_of(root, record))
@@ -58,22 +63,17 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 			difference["copy_of"] = record.copy_of
 		if record.from_area != Record.ADDED:
 			difference["from_area"] = record.from_area
-		if record.model_file != "":
-			difference["model_file"] = record.model_file
-		if record.held_file != "":
-			difference["held_file"] = record.held_file
-		if record.icon_file != "":
-			difference["icon_file"] = record.icon_file
-		if record.spells != [Record.ADDED]:
-			difference["spells"] = record.spells
+		difference.merge(_files_and_spells(record))
 		for text: String in record.texts:
 			names.get_or_add(text, {})[str(record.index)] = record.texts[text]
 		if not difference.is_empty():
 			changed.get_or_add(record.list, {})[str(record.index)] = difference
 	var out := {"format": 1}
+	if not new_items.is_empty():
+		out["new"] = {NewItems.LIST: new_items}
 	if root.number != AreaData.SHARED:
 		out["area"] = root.number
-	var empty := out.size()
+	var empty := 1 if root.number == AreaData.SHARED else 2 # (the format, and the area's number)
 	var off := Area.EVENTS.filter(func(part: String) -> bool: return root.events_off & 1 << Area.EVENTS.find(part))
 	if not off.is_empty():
 		out["events_off"] = off
@@ -93,6 +93,25 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	return out if out.size() > empty else {}
 
 
+static func _files_and_spells(record: Record) -> Dictionary:
+	var out := {}
+	for file: String in ["model_file", "held_file", "icon_file"]:
+		if record.get(file) != "":
+			out[file] = record.get(file)
+	if record.spells != [Record.ADDED]:
+		out["spells"] = record.spells
+	return out
+
+
+# An item the mod adds: all of it is in its own record
+static func _new_item(record: Record, difference: Dictionary) -> Dictionary:
+	var out := {"copy_of": record.copy_of}
+	for text: String in ["items", "descriptions"]:
+		if record.texts.has(text):
+			out["name" if text == "items" else "description"] = record.texts[text]
+	return out.merged(difference).merged(_files_and_spells(record))
+
+
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
@@ -100,8 +119,13 @@ static func read(path: String) -> Dictionary:
 	return changes if changes is Dictionary else {}
 
 
-## With the names in the mod's file that no scene shows (written by hand), so that saving keeps them
-static func with_other_names(changes: Dictionary, before: Dictionary) -> Dictionary:
+## With what in the mod's file no scene shows (written by hand), so that saving keeps it: names, and new items that are
+## copies of another mod's
+static func with_the_rest(changes: Dictionary, before: Dictionary) -> Dictionary:
+	var items := NewItems.outside(before)
+	if not items.is_empty():
+		changes = {"format": 1}.merged(changes, true)
+		changes["new"] = {NewItems.LIST: changes.get("new", {}).get(NewItems.LIST, {}).merged(items)}
 	var others := {}
 	for kind: String in before.get("names", {}):
 		if not Record.TEXTS.has(kind):
@@ -204,6 +228,17 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 					record.texts[text] = changes.names[text][str(index)]
 		record.take(data, given)
 		_put(record, folder)
+	if list == NewItems.LIST:
+		var new_items := NewItems.written_out(changes)
+		for key: String in new_items:
+			var record := Record.new()
+			record.set_up_new_item(data, key, new_items[key].copy_of)
+			if new_items[key].has("name"):
+				record.texts["items"] = new_items[key].name
+			if new_items[key].has("description"):
+				record.texts["descriptions"] = new_items[key].description
+			record.take(data, new_items[key])
+			_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):
 		if not addition.has("copy_of") or data.has(list, int(addition.copy_of)):
 			var record := Record.new()

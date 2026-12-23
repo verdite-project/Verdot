@@ -28,23 +28,38 @@ func log(text: String) -> void:
 	GameLink.ask("log", [text])
 
 
-## Gives the player `count` of an item (99 are the most carried)
-func give(item: int, count := 1) -> void:
+# An item is a number, or the name of one that a mod adds: "my-mod/moon_blade". The numbers of those are others at each
+# start: do not keep them in `save`, keep the name.
+
+## Gives the player `count` of an item (99 are the most carried): a number, or "my-mod/moon_blade"
+func give(item: Variant, count := 1) -> void:
 	GameLink.ask("give", [item, count])
 
 
 ## Takes them away; false, and none are taken, when the player has fewer
-func take(item: int, count := 1) -> bool:
+func take(item: Variant, count := 1) -> bool:
 	return GameLink.yes("take", [item, count])
 
 
 ## How many of an item the player carries
-func count_of(item: int) -> int:
+func count_of(item: Variant) -> int:
 	return GameLink.number("count_of", [item])
 
 
-func item_name(item: int) -> String:
+## What the menus call it
+func item_name(item: Variant) -> String:
 	return GameLink.text("item_name", [item])
+
+
+## The number at this start of an item a mod adds ("my-mod/moon_blade"), -1 when there is none
+func item_number(name: String) -> int:
+	var answer: Variant = GameLink.ask("item_number", [name])
+	return answer if answer is int else -1
+
+
+## "my-mod/moon_blade" of an item a mod adds, "" of the disc's own
+func item_key(item: int) -> String:
+	return GameLink.text("item_key", [item])
 
 
 ## One of the player's magics' name (0 to 17)

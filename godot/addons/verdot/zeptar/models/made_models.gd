@@ -8,10 +8,12 @@ const IconFile := preload("icon_file.gd")
 const MapFile := preload("../map_making/map_file.gd")
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
+const NewItems := preload("../new_items.gd")
 const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
 const HELD := "held"
+const ITEMS := "items/"
 const TitleFile := preload("../map_making/title_file.gd")
 const AREA_MEMBERS := 10
 const VERSION := 5 # of what is made from the files: a new one makes them all again
@@ -34,6 +36,8 @@ static func update(notes: PackedStringArray) -> void:
 		if not made.has(file):
 			for one in all_of(file):
 				DirAccess.remove_absolute(ModFiles.folder().path_join(one))
+			if file.begins_with(ITEMS): # (a folder of an item's own: not taken away while there is anything else in it)
+				DirAccess.remove_absolute(ModFiles.folder().path_join(file.get_base_dir()))
 	if made != before:
 		_write(LIST, JSON.stringify(made, "  ").to_utf8_buffer())
 
@@ -48,7 +52,9 @@ static func files() -> PackedStringArray:
 
 ## All that is made with a file: "files/COM/ITEM.T/0070.bin" -> itself and ".../0071.bin", its picture
 static func all_of(file: String) -> PackedStringArray:
-	if file.begins_with(HELD):
+	if file.begins_with(ITEMS) and file.ends_with(".tim"):
+		return PackedStringArray(NewItems.PICTURES.map(func(picture: String) -> String: return file.get_base_dir().path_join(picture)))
+	if file.begins_with(HELD) or file.begins_with(ITEMS):
 		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
 	if file.begins_with(AREAS) and int(file.get_file().get_basename()) % AREA_MEMBERS == 0:
@@ -97,7 +103,17 @@ static func _wanted() -> Dictionary:
 	const OBJECT_MEMBERS := 3
 	const CREATURE_MEMBERS := 5
 	var out := {}
-	var shared: Dictionary = _read(ModFiles.area_file(ModFiles.SHARED)).get("changed", {})
+	var all_shared := _read(ModFiles.area_file(ModFiles.SHARED))
+	var new_items := NewItems.written_out(all_shared)
+	for key: String in new_items:
+		var folder := NewItems.folder_of(key)
+		if new_items[key].has("model_file"):
+			out[folder + "/model.bin"] = {"source": new_items[key].model_file, "read": _model_of(ModelFile.ITEM)}
+		if new_items[key].has("held_file"):
+			out[folder + "/held.bin"] = {"source": new_items[key].held_file, "read": _model_of(ModelFile.HELD)}
+		if new_items[key].has("icon_file"):
+			out[folder + "/" + NewItems.PICTURES[0]] = {"source": new_items[key].icon_file, "read": _icon}
+	var shared: Dictionary = all_shared.get("changed", {})
 	var items: Dictionary = shared.get("item_types", {})
 	var objects: Dictionary = shared.get("object_types", {})
 	for type: String in objects:

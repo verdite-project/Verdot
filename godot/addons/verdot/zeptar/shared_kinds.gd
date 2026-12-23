@@ -5,12 +5,17 @@ extends RefCounted
 
 const AreaData := preload("area_data.gd")
 const ModFiles := preload("mod_files.gd")
+const NewItems := preload("new_items.gd")
 
 static var _read := {}
 static var _read_at := -1 # when the file read was written
 
 
-static func item_name(data: AreaData, item: int) -> String:
+## `item`: a number, or the name of a new one
+static func item_name(data: AreaData, item: Variant) -> String:
+	if item is String:
+		return new_items().get(item, {}).get("name", item)
+	item = int(item)
 	return _changes().get("names", {}).get("items", {}).get(str(item), data.item_name(item))
 
 
@@ -18,13 +23,18 @@ static func magic_name(data: AreaData, magic: int) -> String:
 	return _changes().get("names", {}).get("magic", {}).get(str(magic), data.magic_name(magic))
 
 
-## Every number the disc or the mod has a name for
+## The mod's new items: name -> record (NewItems.written_out)
+static func new_items() -> Dictionary:
+	return NewItems.written_out(_changes())
+
+
+## Every number the disc or the mod has a name for, and the names of the mod's new items
 static func named_items(data: AreaData) -> Array:
 	var out := data.named("items")
 	for item: String in _changes().get("names", {}).get("items", {}):
 		if not out.has(int(item)):
 			out.append(int(item))
-	return out
+	return out + new_items().keys()
 
 
 ## The kinds of object that are drawn with a model of the mod's
@@ -37,8 +47,9 @@ static func own_objects() -> Array:
 ## What an item or an object is drawn with; null when it has no model
 static func mesh(data: AreaData, list: String, values: Dictionary) -> Mesh:
 	var kinds := "item_types" if list == "items" else "object_types"
-	var number := int(values.item if list == "items" else values.type)
-	var kind: Dictionary = _changes().get("changed", {}).get(kinds, {}).get(str(number), {})
+	var what: Variant = values.item if list == "items" else values.type
+	var kind: Dictionary = new_items().get(what, {}) if what is String else _changes().get("changed", {}).get(kinds, {}).get(str(int(what)), {})
+	var number := int(what) if not what is String else int(kind.get("copy_of", 0))
 	if kind.has("model_file"):
 		return AreaData.model_in(kind.model_file)
 	var like := {"item": kind.get("copy_of", number), "type": number}

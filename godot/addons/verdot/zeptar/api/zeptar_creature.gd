@@ -130,8 +130,8 @@ func turn_to(at: Vector3) -> void:
 	GameLink.ask("creature_turn", [handle, GameLink.turn_of(rad_to_deg(atan2(to.x, to.z)), false), false])
 
 
-## Drops an item where it stands
-func drop(item: int) -> void:
+## Drops an item where it stands: a number, or "my-mod/moon_blade"
+func drop(item: Variant) -> void:
 	GameLink.ask("creature_drop", [handle, item])
 
 

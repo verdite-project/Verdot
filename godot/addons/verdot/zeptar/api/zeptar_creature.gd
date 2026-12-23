@@ -50,6 +50,10 @@ var facing: float:
 var player_distance: float:
 	get:
 		return _number("player_distance") / 1000.0
+## It has noticed the player
+var noticed: bool:
+	get:
+		return _number("noticed") == 1
 ## The number of the action it does now, -1 between two
 var action: int:
 	get:
@@ -70,8 +74,8 @@ func kill() -> void:
 	hurt(32767)
 
 
-## The actions its type has, by the game's numbers for what they do (0 to 2 stand or move, 16 and up attack, 64 flinches,
-## 80 dies; the rest are the area's own). The same number may be there more than once.
+## The actions its type has, by the game's numbers for what they do (0 to 2 stand or turn, 16 to 22 move, 32 strikes, 48
+## shoots, 64 flinches, 80 dies; the rest are the area's own). The same number may be there more than once.
 func actions() -> Array[int]:
 	return GameLink.numbers("creature_actions", [handle])
 
@@ -79,6 +83,45 @@ func actions() -> Array[int]:
 ## Begins one now: its place in actions(). Turn it first (turn_to), as an action that moves goes where it is turned to.
 func act(which: int) -> void:
 	GameLink.ask("creature_act", [handle, which])
+
+
+## Orders. Each begins one action now, a step or two long, so give it again whenever the creature chooses (on_choose):
+## `if not creature.walk_to(gate): creature.stand()`. false: its kind has no such action, and it goes on as it was.
+## It walks straight there, along the walls it meets, and out of the part of the map its kind keeps to.
+func walk_to(at: Vector3) -> bool:
+	return _go("walk", at)
+
+
+func run_to(at: Vector3) -> bool:
+	return _go("run", at)
+
+
+func walk_to_player() -> bool:
+	return _go("walk", GameLink.place("player_position"))
+
+
+func run_to_player() -> bool:
+	return _go("run", GameLink.place("player_position"))
+
+
+func face_player() -> void:
+	turn_to(GameLink.place("player_position"))
+
+
+func stand() -> bool:
+	return _begin("stand")
+
+
+## Strikes at the player: which of its ways to, from 0. It hits only from as near as the game's own blow would.
+func attack(which := 0) -> bool:
+	face_player()
+	return _begin("attack", which)
+
+
+## Shoots, breathes or casts at the player
+func shoot(which := 0) -> bool:
+	face_player()
+	return _begin("shoot", which)
 
 
 ## What its actions turn it to, from where it stands
@@ -94,6 +137,20 @@ func drop(item: int) -> void:
 
 func is_same(other: ZeptarCreature) -> bool:
 	return other != null and other.handle == handle
+
+
+func _go(how: String, at: Vector3) -> bool:
+	turn_to(at)
+	GameLink.ask("creature_roam", [handle])
+	return _begin(how)
+
+
+func _begin(what: String, which := 0) -> bool:
+	var found: Variant = GameLink.ask("creature_find_action", [handle, what, which])
+	if not found is int or found < 0:
+		return false
+	act(found)
+	return true
 
 
 func _number(what: String) -> int:

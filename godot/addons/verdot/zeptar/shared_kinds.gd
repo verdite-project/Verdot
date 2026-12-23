@@ -5,7 +5,7 @@ extends RefCounted
 
 const AreaData := preload("area_data.gd")
 const ModFiles := preload("mod_files.gd")
-const NewItems := preload("new_items.gd")
+const NewKinds := preload("new_kinds.gd")
 
 static var _read := {}
 static var _read_at := -1 # when the file read was written
@@ -23,9 +23,33 @@ static func magic_name(data: AreaData, magic: int) -> String:
 	return _changes().get("names", {}).get("magic", {}).get(str(magic), data.magic_name(magic))
 
 
-## The mod's new items: name -> record (NewItems.written_out)
+## The mod's new items: name -> record (NewKinds.written_out)
 static func new_items() -> Dictionary:
-	return NewItems.written_out(_changes())
+	return NewKinds.written_out(_changes(), NewKinds.ITEMS)
+
+
+## The mod's new kinds of creature, as well: of each, "from_area" and "copy_of" say whose copy it is
+static func new_creatures() -> Dictionary:
+	return NewKinds.written_out(_changes(), NewKinds.CREATURES)
+
+
+## The name of a new kind of creature
+static func creature_name(key: String) -> String:
+	var kind: Dictionary = new_creatures().get(key, {})
+	if kind.is_empty() or kind.has("name") or AreaData.of(int(kind.from_area)).problem != "":
+		return kind.get("name", key)
+	var source: AreaData = AreaData.of(int(kind.from_area))
+	return source.creature_name(int(kind.kind)) if kind.has("kind") else source.creature_type_name(int(kind.copy_of))
+
+
+## What it is drawn with; null when it has no model
+static func creature_model(key: String) -> Mesh:
+	var kind: Dictionary = new_creatures().get(key, {})
+	if kind.has("model_file"):
+		return AreaData.model_in(kind.model_file)
+	if kind.is_empty() or AreaData.of(int(kind.from_area)).problem != "":
+		return null
+	return AreaData.of(int(kind.from_area)).model("creature_%d" % int(kind.copy_of))
 
 
 ## Every number the disc or the mod has a name for, and the names of the mod's new items

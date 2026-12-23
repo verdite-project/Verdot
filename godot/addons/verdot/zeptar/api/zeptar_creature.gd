@@ -26,6 +26,14 @@ var kind: int:
 var name: String:
 	get:
 		return GameLink.text("creature_name", [handle])
+## What its mod calls it: "my-mod/guard" of one a mod adds, "" of the disc's own
+var id: String:
+	get:
+		return GameLink.text("creature_id", [handle])
+## The new kind of creature it is: "my-mod/stone_maid", "" when its kind is the disc's
+var type_key: String:
+	get:
+		return GameLink.text("creature_type_key", [handle])
 ## Its place in the area's creatures (Verdot's number for it)
 var place: int:
 	get:

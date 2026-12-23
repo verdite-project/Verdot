@@ -14,22 +14,23 @@ const MODEL_FIELDS := {"item_types": "model", "creature_types": "vram_tag_count"
 const DRAWN: Array[String] = ["item_types", "object_types", "creature_types"]     # can be drawn with a glTF file
 const STARTING: Array[String] = ["item_types", "object_types"] # can start as a copy of another
 ## Shown in the Inspector, by what the mod's names call them
-const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name"}
+const TEXTS := {"items": "item_name", "descriptions": "item_description", "magic": "magic_name", "new_creature": "creature_name"}
 const FIRST_DESCRIBED := 268 # (the game shows no other items' descriptions)
 const ModFiles := preload("mod_files.gd")
-const NewItems := preload("new_items.gd")
+const NewKinds := preload("new_kinds.gd")
 const SharedKinds := preload("shared_kinds.gd")
 ## What each list's behaviour extends; other lists have none
 const BEHAVIOURS := {"creatures": "ZeptarCreatureBehavior", "creature_types": "ZeptarCreatureBehavior",
 		"objects": "ZeptarObjectBehavior", "item_types": "ZeptarItemBehavior", "magic": "ZeptarMagicBehavior"}
-const ITEM_FIELDS := [["items", "item"], ["creatures", "drop_items"]] # what holds an item: a number, or a new one's name
+const KIND_FIELDS := [["items", "item"], ["creatures", "drop_items"], ["creatures", "type"]] # what holds a kind: a number, or a new one's name
 const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 
 @export_storage var list := ""
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
 @export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
-@export_storage var key := "" ## (an item the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
+@export_storage var id := "" ## (a thing the mod adds) what the players' saves know it by
+@export_storage var key := "" ## (a kind of item or creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" -> what the mod calls it
 @export_storage var model_file := "" ## (a kind of creature or item) the glTF file it is drawn with; "" the game's own model
 @export_storage var held_file := "" ## (an item's kind) the glTF file it is in the player's hand; "" the game's own model
@@ -54,20 +55,24 @@ func set_up_added(data: AreaData, in_list: String, of := ADDED) -> void:
 	list = in_list
 	index = ADDED
 	copy_of = of
+	id = _new_id()
 	_place(disc_values_in(data))
 	name = "New %s" % (SharedKinds.item_name(data, of) if in_list == "item_types" else data.name_of(list, disc_values_in(data)))
 
 
-## Makes it a new kind of item (`data`: the shared kinds') that starts as the disc's `of`
-func set_up_new_item(data: AreaData, called: String, of: int) -> void:
-	set_up_added(data, "item_types", of)
+## Makes it a new kind that starts as the disc's `of` (`data`: the shared kinds', or for a creature the area's that has it)
+func set_up_new_kind(data: AreaData, in_list: String, called: String, of: int) -> void:
+	set_up_added(data, in_list, of)
+	id = ""
 	key = called
+	from_area = data.number if in_list == NewKinds.CREATURES else ADDED
 	name = called
 
 
 ## Changes some of its fields, where it stands with them
 func take(data: AreaData, changes: Dictionary) -> void:
 	_place(changes)
+	id = changes.get("id", id)
 	var all := values.duplicate(true)
 	for field: String in changes:
 		if data.fields(list).has(field) and not AreaData.PLACED.has(field):
@@ -118,10 +123,10 @@ func all_spells() -> Array:
 ## What it is, by the mod's own name for it if there is one
 func title() -> String:
 	if list == "creatures":
-		return _area().creature_title(int(all_values().type))
+		return _area().creature_title(_number_or_name(all_values().type))
 	if list == "items":
 		return SharedKinds.item_name(_data(), all_values().item)
-	return texts.get(list if list == "magic" else "items", _data().name_of(list, all_values(), _like()))
+	return texts.get({"magic": "magic", "creature_types": "new_creature"}.get(list, "items"), _data().name_of(list, all_values(), _like()))
 
 
 func can_move() -> bool:
@@ -141,11 +146,11 @@ func refresh() -> void:
 	_visual = null
 	_walked = null
 	var data := _data()
-	if data == null or data.problem != "" or not is_inside_tree() or data.number == AreaData.SHARED or list == "creature_types":
+	if data == null or data.problem != "" or not is_inside_tree() or _area().number == AreaData.SHARED or list == "creature_types":
 		return
 	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
 	var now := all_values()
-	var mesh: Mesh = _area().creature_model(int(now.type)) if list == "creatures" else data.model(data.model_name(list, now)) \
+	var mesh: Mesh = _area().creature_model(_number_or_name(now.type)) if list == "creatures" else data.model(data.model_name(list, now)) \
 			if list == "blocks" else SharedKinds.mesh(data, list, now)
 	if mesh != null:
 		_visual = _mesh_node(mesh)
@@ -166,15 +171,25 @@ func _enter_tree() -> void:
 
 # A duplicated node has its original's number. The one that comes later among the nodes is the copy.
 func _tell_copies_apart() -> void:
-	if list == "item_types" and _area() != null:
+	if (list == "item_types" or key != "") and _area() != null:
 		_name_the_copy()
-	if index == ADDED or _area() == null or not can_move():
+	if _area() == null or not can_move():
+		return
+	if index == ADDED:
+		if id != "" and _area().records().any(func(other: Node3D) -> bool: return other != self and other.id == id):
+			id = _new_id()
 		return
 	for other in _area().records():
 		if other != self and other.list == list and other.index == index:
 			copy_of = index
 			index = ADDED
+			id = _new_id()
 			return
+
+
+# Never one that was used before: a save may still say that one is dead
+static func _new_id() -> String:
+	return "%08x" % randi()
 
 
 # A copy of an item's node is a new item that starts from the same one
@@ -187,7 +202,7 @@ func _name_the_copy() -> void:
 	if key == "":
 		copy_of = index if copy_of == ADDED else copy_of
 		index = ADDED
-	key = NewItems.key_for(called, others.map(func(other: Node3D) -> String: return other.key))
+	key = NewKinds.key_for(called, others.map(func(other: Node3D) -> String: return other.key))
 	for field: String in ["model", "icon"]: # (those are the game's own numbers: a new item's files are found by its name)
 		if (model_file if field == "model" else icon_file) != "":
 			_set_number(field, ADDED)
@@ -211,7 +226,10 @@ func _area() -> Node:
 	return node
 
 
+# (a new kind of creature is as an area has it: the shared kinds' data know none)
 func _data() -> AreaData:
+	if key != "" and list == NewKinds.CREATURES:
+		return AreaData.of(from_area)
 	return _area().area_data() if _area() != null else null
 
 
@@ -291,13 +309,15 @@ func _kinds_to_start_from(data: AreaData) -> Array:
 func _texts() -> Array:
 	if list == "magic":
 		return ["magic"] if _data().named("magic").has(index) else []
+	if list == NewKinds.CREATURES and key != "":
+		return ["new_creature"]
 	if list != "item_types":
 		return []
 	return ["items", "descriptions"] if key != "" or index >= FIRST_DESCRIBED else ["items"]
 
 
 func _disc_text(text: String) -> String:
-	return "" if text == "descriptions" else _data().name_of(list, {}, _like())
+	return "" if text == "descriptions" else _data().name_of(list, disc_values(), _like())
 
 
 func _can_have_script() -> bool:
@@ -315,7 +335,7 @@ static func _choice(title_of: String, number: int) -> String:
 
 # (its name in the files tells two of one title apart)
 static func _new_choice(title_of: String, called: String) -> String:
-	return "%s (%s):%d" % [title_of.replace(",", " ").replace(":", " "), called, NewItems.to_choice(called)]
+	return "%s (%s):%d" % [title_of.replace(",", " ").replace(":", " "), called, NewKinds.to_choice(called)]
 
 
 func _property(data: AreaData, field: String) -> Dictionary:
@@ -387,7 +407,7 @@ func _get(property: StringName) -> Variant:
 func _set(property: StringName, value: Variant) -> bool:
 	if property == &"name_in_files" and key != "":
 		var taken: bool = _area() != null and _area().records().any(func(other: Node3D) -> bool: return other != self and other.key == value)
-		if NewItems.is_key(value) and not taken:
+		if NewKinds.is_key(value) and not taken:
 			key = value
 		return true
 	if property == &"script_file" and _can_have_script():
@@ -428,8 +448,8 @@ func _set(property: StringName, value: Variant) -> bool:
 		value = Array(value).map(func(number: Variant) -> int: return 0 if number == null else int(number))
 		value.resize(disc.size()) # (there are as many as the game has)
 		value = value.map(func(number: Variant) -> int: return 0 if number == null else number)
-	if [list, String(property)] in ITEM_FIELDS:
-		value = _items_chosen(value)
+	if [list, String(property)] in KIND_FIELDS:
+		value = _kinds_chosen(value)
 	var all := values.duplicate(true)
 	if typeof(value) == typeof(disc) and value == disc:
 		all.erase(String(property))
@@ -468,7 +488,7 @@ func _set_number(field: String, number: int) -> void:
 
 
 func _property_can_revert(property: StringName) -> bool:
-	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description", &"magic_name", &"gives_magic"]
+	return _is_shown(property) or property in [&"script_file", &"drawn_with", &"held_with", &"menu_picture", &"starts_from", &"item_name", &"item_description", &"magic_name", &"creature_name", &"gives_magic"]
 
 
 func _property_get_revert(property: StringName) -> Variant:
@@ -476,7 +496,7 @@ func _property_get_revert(property: StringName) -> Variant:
 		return ""
 	if property == &"starts_from":
 		return ADDED
-	if property == &"item_name" or property == &"magic_name":
+	if property in [&"item_name", &"magic_name", &"creature_name"]:
 		return _disc_text(TEXTS.find_key(String(property)))
 	if property == &"gives_magic":
 		return _bits(_data().spells(_like()))
@@ -491,17 +511,21 @@ func _is_shown(property: StringName) -> bool:
 			and not AreaData.PLACED.has(String(property))
 
 
+static func _number_or_name(value: Variant) -> Variant:
+	return value if value is String else int(value)
+
+
 static func _as_array(value: Variant) -> Array:
 	return value if value is Array else [value]
 
 
 # (JSON's numbers are read as floats)
 static func _whole(value: Variant) -> Variant:
-	return value.map(func(number: Variant) -> int: return NewItems.to_choice(number)) if value is Array else NewItems.to_choice(value)
+	return value.map(func(number: Variant) -> int: return NewKinds.to_choice(number)) if value is Array else NewKinds.to_choice(value)
 
 
 # Back from the Inspector's numbers
-static func _items_chosen(value: Variant) -> Variant:
-	var names := SharedKinds.new_items().keys()
-	return value.map(func(choice: int) -> Variant: return NewItems.from_choice(choice, names)) if value is Array \
-			else NewItems.from_choice(value, names)
+static func _kinds_chosen(value: Variant) -> Variant:
+	var names := SharedKinds.new_items().keys() + SharedKinds.new_creatures().keys()
+	return value.map(func(choice: int) -> Variant: return NewKinds.from_choice(choice, names)) if value is Array \
+			else NewKinds.from_choice(value, names)

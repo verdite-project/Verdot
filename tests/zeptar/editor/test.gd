@@ -14,6 +14,7 @@ const MapFile := preload("res://addons/verdot/zeptar/map_making/map_file.gd")
 const ModelFile := preload("res://addons/verdot/zeptar/models/model_file.gd")
 const ModFiles := preload("res://addons/verdot/zeptar/mod_files.gd")
 const Record := preload("res://addons/verdot/zeptar/record.gd")
+const SharedKinds := preload("res://addons/verdot/zeptar/shared_kinds.gd")
 const Space := preload("res://addons/verdot/zeptar/space.gd")
 const PLAY_S := 40.0
 const MAP := "res://models/hall.glb"
@@ -281,7 +282,7 @@ func _new_items(dock: Dock) -> void:
 	var again := AreaChanges.scene_of(Dock.AreaData.SHARED, json)
 	var light := again.records().filter(func(record: Record) -> bool: return record.key == "light_hammer")[0] as Record
 	_check("  one that is a copy of it is read with all it has", light.copy_of == 3 and light.values == {"price": 9.0, "weight": 1.0} and light.texts.get("items") == "War Hammer")
-	_check("  one of another mod's is kept as it is", AreaChanges.with_the_rest(AreaChanges.of_scene(again, PackedStringArray()), json).new.item_types.get("theirs")
+	_check("  one of another mod's is kept as it is", AreaChanges.with_the_rest(AreaChanges.of_scene(again, PackedStringArray()), json, again.kinds_known).new.item_types.get("theirs")
 			== {"copy_of": "other-mod/thing"})
 	again.free()
 
@@ -314,29 +315,57 @@ func _borrowed(dock: Dock) -> void:
 	var area := dock.current_area()
 	var guardian := dock.add_creature_from(area, 1, 10, Space.position_to_godot([309320, 262144, 257600]))
 	await _frames(3)
-	var number := int(guardian.all_values().type)
 	_check("a creature of another area's is added", guardian._visual is MeshInstance3D and guardian.title() == "GUARDIAN"
-			and area.kind(number).get("max_hp") == 480)
-	_check("  another of its kind takes no other number", int(dock.add_creature_from(area, 1, 10, guardian.position).all_values().type) == number)
+			and guardian.all_values().type == "guardian")
+	var second := dock.add_creature_from(area, 1, 10, guardian.position)
+	_check("  another of its kind is of the same, with an id of its own", second.all_values().type == "guardian" and second.id != guardian.id
+			and SharedKinds.new_creatures().keys() == ["guardian"])
+	var third := guardian.duplicate() as Record
+	guardian.get_parent().add_child(third)
+	third.owner = area
+	_check("  so has a copy of its node", third.id != "" and third.id != guardian.id)
+	third.free()
+	guardian.set("type", guardian.get("type"))
+	_check("  the Inspector's number for its kind is its name", guardian.values.type == "guardian")
 	var blade := area.records().filter(func(record: Record) -> bool: return record.list == "items")[0] as Record
 	blade.set("item", 70)
 	await _frames(2)
 	_check("  the mod's item is drawn in an area", blade.title() == "Moon Blade" and blade._visual.mesh.get_aabb().size.y > 2.4)
 	blade.set("item", blade.disc_values().item)
-	area.kind(number).set("max_hp", 90)
-	area.kind(number).set("drawn_with", FIGURE)
-	await _frames(2)
-	_check("  it is drawn as the mod's model", guardian._visual is MeshInstance3D and guardian._visual.mesh.get_aabb().size.y > 2.4)
 	EditorInterface.save_scene()
 	await _frames(2)
-	_check("  and is in the mod", AreaChanges.read(ModFiles.area_file(17)).changed.creature_types[str(number)]
-			== {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0, "model_file": FIGURE})
-	_check("  with its model", FileAccess.file_exists(ModFiles.folder() + "/files/CHR1/M17.T/%04d.bin" % (number * 5)))
+	var placed: Array = AreaChanges.read(ModFiles.area_file(17)).added.creatures
+	_check("  both are in the mod by name", placed.size() >= 2 and placed.filter(func(one: Dictionary) -> bool:
+			return one.get("type") is String and one.type == "guardian" and one.has("id")).size() == 2)
+
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	EditorInterface.save_scene() # (it may have been open since before there was the kind)
+	_check("  saving the shared kinds keeps it", SharedKinds.new_creatures().has("guardian"))
+	EditorInterface.close_scene()
+	await _frames(3)
+	dock.open_area(Dock.AreaData.SHARED)
+	await _frames(5)
+	var kind := dock.current_area().records().filter(func(record: Record) -> bool: return record.key == "guardian")[0] as Record
+	_check("  it is shown with the shared kinds, as its area has it", kind.get("max_hp") == 480 and kind.get_parent().name == "Creatures")
+	kind.set("max_hp", 90)
+	kind.set("creature_name", "Stone Guard")
+	kind.set("drawn_with", FIGURE)
+	EditorInterface.save_scene()
+	await _frames(2)
+	_check("  and changed there", AreaChanges.read(ModFiles.area_file(Dock.AreaData.SHARED)).new.creature_types
+			== {"guardian": {"copy_of": 10.0, "from_area": 1.0, "max_hp": 90.0, "name": "Stone Guard", "model_file": FIGURE}})
+	_check("  with its model", ["model.bin", "model.tim"].all(func(one: String) -> bool:
+			return FileAccess.file_exists(ModFiles.folder() + "/creatures/guardian/" + one)))
 	dock.open_area(17)
 	await _frames(5)
+	var again := dock.current_area().records().filter(func(record: Record) -> bool: return record.all_values().get("type") is String)[0] as Record
+	again.refresh()
+	_check("  it has the name it was given", again.title() == "Stone Guard")
+	_check("  it is drawn as the mod's model", again._visual is MeshInstance3D and again._visual.mesh.get_aabb().size.y > 2.4)
 	EditorInterface.save_scene()
 	await _frames(2)
-	_check("  opened and saved again, the same", AreaChanges.read(ModFiles.area_file(17)).changed.creature_types[str(number)].from_area == 1.0)
+	_check("  opened and saved again, the same", AreaChanges.read(ModFiles.area_file(17)).added.creatures == placed)
 
 
 # A script for a creature, made and written by the test, and one for the mod
@@ -499,7 +528,7 @@ func _own_area(dock: Dock) -> void:
 	await _frames(2)
 	var json := AreaChanges.read(ModFiles.area_file(7))
 	_check("  and all is in the mod", json.new_area.map_file == MAP and json.names.areas == {"7": "MADE UP HALL"} and json.added.objects[0].type == 0.0
-			and json.added.creatures[0].size() == 2 and json.added.items[0].item == 0.0 and json.changed.creature_types.values()[0].from_area == 1.0)
+			and json.added.creatures[0].size() == 3 and json.added.items[0].item == 0.0 and json.added.creatures[0].type is String)
 	_check("  its light", json.new_area.light_percent == [200.0, 50.0, 50.0] and json.new_area.sight_percent == 50.0)
 	var title := FileAccess.get_file_as_bytes(ModFiles.folder() + "/files/COM/FDAT.T/0070.bin")
 	_check("  its title picture, black but for the middle", title.size() == 0x8000 + 128 + 16 and title.decode_u16(0) == 560 and title[64] == title[65]

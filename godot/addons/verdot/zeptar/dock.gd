@@ -10,13 +10,13 @@ const Game := preload("game.gd")
 const MadeModels := preload("models/made_models.gd")
 const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
-const NewItems := preload("new_items.gd")
+const NewKinds := preload("new_kinds.gd")
 const ModOptions := preload("mod_options.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
-const SHARED_LINE := "Items and Object Kinds (All Areas)"
+const SHARED_LINE := "Items and Kinds (All Areas)"
 ## The numbers of areas the disc has none for, and the game's menus have a name's place for
 const FREE_AREAS: Array[int] = [7, 16, 19, 22, 29, 31, 34, 35, 36, 39]
 const REACH := 30.0          # how far ahead of the camera a new thing is put at most, and where there is no wall
@@ -111,7 +111,7 @@ func save_area(area: Area) -> void:
 		return
 	var notes := PackedStringArray()
 	var file := ModFiles.area_file(area.number)
-	var changes := AreaChanges.with_the_rest(AreaChanges.of_scene(area, notes), AreaChanges.read(file))
+	var changes := AreaChanges.with_the_rest(AreaChanges.of_scene(area, notes), AreaChanges.read(file), area.kinds_known)
 	for note in notes:
 		say(note)
 	if not AreaChanges.write(file, changes):
@@ -122,6 +122,7 @@ func save_area(area: Area) -> void:
 	elif not ModFiles.exists() and not ModFiles.set_details({}):
 		say("%s/mod.json cannot be written." % ModFiles.folder())
 	else:
+		area.kinds_known = AreaChanges.kinds_in(changes)
 		_make_models()
 		say("Saved the changes to %s." % file)
 
@@ -278,9 +279,9 @@ func _list_kinds(area: Area) -> void:
 		for type: int in kinds:
 			_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), data.name_of(list, data.record(list, kinds[type]))],
 					{"list": list, "of": kinds[type], "values": {}})
-		for type: int in others[list]:
+		for type: Variant in others[list]: # (a new kind has a name)
 			if not kinds.has(type):
-				var title := area.creature_title(type) if list == "creatures" else "Object %d" % type
+				var title := area.creature_title(type) if list == "creatures" else "Object %s" % type
 				_add_choice("%s: %s" % [list.trim_suffix("s").capitalize(), title], {"list": list, "of": Record.ADDED, "values": {"type": type}})
 	var like: int = (data.first_with("items", "item").values() + [Record.ADDED])[0]
 	for item: Variant in SharedKinds.named_items(data):
@@ -328,34 +329,24 @@ func add_item(area: Area, like: Record) -> Record:
 
 func _selected_item(area: Area) -> Record:
 	for node in EditorInterface.get_selection().get_selected_nodes():
-		if node is Record and node.list == NewItems.LIST:
+		if node is Record and node.list == NewKinds.ITEMS:
 			return node
-	return area.records().filter(func(record: Record) -> bool: return record.list == NewItems.LIST)[0]
+	return area.records().filter(func(record: Record) -> bool: return record.list == NewKinds.ITEMS)[0]
 
 
-## Adds a creature of a kind another area has; the kind takes a free number here, or the one it has already. Null, and
-## said why, when it cannot be.
+## Adds a creature of a kind another area has, which becomes a new kind of the mod's. Null, and said why, when it cannot be.
 func add_creature_from(area: Area, from: int, type: int, at: Vector3) -> Record:
-	var here := -1
-	for number in area.area_data().count("creature_types"):
-		var kind := area.kind(number)
-		if kind != null and kind.from_area == from and kind.copy_of == type:
-			here = number
-			break
-		if here < 0 and kind != null and area.creature_model(number) == null:
-			here = number
-	var like: int = (area.area_data().first_with("creatures", "type").values() + [Record.ADDED])[0]
-	if here < 0:
-		say("Area %d has 16 kinds of creature already: there is no room for another." % area.number)
+	var before := SharedKinds.new_creatures().size()
+	var key := AreaChanges.add_creature_kind(from, type)
+	if key == "":
+		say("%s cannot be written." % ModFiles.area_file(ModFiles.SHARED))
 		return null
-	var kind := area.kind(here)
-	undo.create_action("Add Kind of Creature", UndoRedo.MERGE_DISABLE, area)
-	for change: Array in [["copy_of", type], ["from_area", from], ["values", {}]]:
-		undo.add_do_property(kind, change[0], change[1])
-		undo.add_undo_property(kind, change[0], kind.get(change[0]))
-	undo.commit_action()
-	var record := add_record(area, {"list": "creatures", "of": like, "values": {"type": here}}, at)
-	record.name = "New %s" % area.creature_title(here)
+	if SharedKinds.new_creatures().size() > before:
+		say("%s is a new kind of creature. Change what it is like in %s (open it again if it is open now); any area can have it." % [
+				key, SHARED_LINE])
+	var like: int = (area.area_data().first_with("creatures", "type").values() + [Record.ADDED])[0]
+	var record := add_record(area, {"list": "creatures", "of": like, "values": {"type": key}}, at)
+	record.name = "New %s" % area.creature_title(key)
 	return record
 
 

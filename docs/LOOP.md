@@ -13,10 +13,11 @@ let a mod replace everything of its kind, not only add to it. Projects and scrip
 
 Each step ships with an example mod, tests, and a check that old saves and existing mods still work.
 
-1. [ ] Zeptar: names instead of slots. `my-mod/moon_blade`; the game gives numbers at the start, as Holyland's
+1. [x] Zeptar: names instead of slots. `my-mod/moon_blade`; the game gives numbers at the start, as Holyland's
        `port/content.h` does. Saves hold names and load without the mod. Mods that use numbers keep working.
-2. [ ] Zeptar: bigger tables. Targets: items 11 new -> thousands; creature types an area 16 -> 64 or more; creatures in play
-       64 -> 256 (measure speed before settling); new areas 10 -> 100 or more; new magic 0 -> 100 or more.
+2. [ ] Zeptar: bigger tables. [x] items 11 new -> 3776 (PR #152); [x] creature types an area 16 -> 64, creatures in play
+       64 -> 256 (`feat/mod-creatures`; about 2 ms of a frame's 50 with all 256); [ ] items lying in an area beyond 28 and
+       objects beyond 240; [ ] new areas 10 -> 100 or more; [ ] new magic 0 -> 100 or more.
 3. [ ] Zeptar: story events and dialogue without code, shops, own new-game start, linked areas, several lights an area,
        existing maps reshaped, creatures with a mind of their own.
 4. [ ] Holyland's scripts up to Zeptar's: menus with choices, texts on the screen, warps, sounds, story flags, player stats,
@@ -45,10 +46,14 @@ creatures, 240 objects, 64 ground items, 512 blocks, 64 lights; the save has 316
   the mods' part of the save by name; without the mod they are kept there and not shown.
 - To write first: `port/include/port/content.h` (names to numbers, after Holyland's), then its test, then the game's side.
 
-### Creatures: what the survey found
+### Creatures, as built
 
-- `types[16]`, `entries[64]`, eight or more loops to 64. **At most 12 are collected as visible** (`world/vis.c:236`): more in
-  play needs that raised too, and its cost measured.
+- Zeptar's `port/include/port/area_room.h` (how many, what a save keeps, names), `game/st_area_room.c`, `port/mods/
+  {new_creatures,kept_things,keys}.hpp`; the decomp's sizes come from `kf/lib/port_area_room.h` (retail's by default).
+- Added creatures are numbers 64 to 255 of an area, kinds 16 to 63. Saves keep the dead by mod, area and `id`. Ground items and
+  objects can go the same way: `PortThingKind` and the table of names in `kept_things.cpp` each get an entry.
+- In the editor a kind from another area is a new kind in `shared.json`, shown under Items and Kinds > Creatures.
+- Left: the creature book has no entries of their own for new kinds; only four kinds' sounds fit at a time.
 
 ## Decided by the owner (2026-12-22)
 

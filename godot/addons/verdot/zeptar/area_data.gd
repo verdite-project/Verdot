@@ -53,12 +53,17 @@ func _init(area: int) -> void:
 		problem = "Area %d's files in %s are not this plugin's. Open it again from the Verdot dock." % [area, CACHE]
 		return
 	_json = read
-	title = _json.title if area != SHARED else "Items and Object Kinds"
+	title = _json.title if area != SHARED else "Items and Kinds"
 	_read_models()
 
 
 func count(list: String) -> int:
 	return _json.lists[list].records.size()
+
+
+## The shared kinds' has no kinds of creature: those shown with them are the mod's
+func has_list(list: String) -> bool:
+	return number != SHARED or list != "creature_types"
 
 
 ## False for a place in the list nothing is in
@@ -95,7 +100,7 @@ func fields(list: String) -> Dictionary:
 
 ## The lists a scene of it shows
 func edited_lists() -> Array:
-	return ["item_types", "object_types", "magic"] if number == SHARED else ["creatures", "objects", "items", "creature_types", "blocks"]
+	return ["item_types", "creature_types", "object_types", "magic"] if number == SHARED else ["creatures", "objects", "items", "creature_types", "blocks"]
 
 
 ## How many of the list the area can hold
@@ -103,9 +108,12 @@ func room(list: String) -> int:
 	return int(_json.lists[list].room)
 
 
-## How many of those places the disc's own take (some lists have places beyond, for things of the game's alone)
-func used(list: String) -> int:
-	return range(room(list)).filter(func(index: int) -> bool: return has(list, index)).size()
+## How many new things of the list it has room for, once those numbered `removed` are taken out. New creatures come after
+## all the disc's; other things take the places nothing is in (some lists have more beyond, for things of the game's alone).
+func room_for_new(list: String, removed: Array) -> int:
+	if room(list) > count(list):
+		return room(list) - count(list)
+	return range(room(list)).filter(func(index: int) -> bool: return not has(list, index) or removed.has(index)).size()
 
 
 ## The numbers of a list's things by a field's value: value -> the first with it

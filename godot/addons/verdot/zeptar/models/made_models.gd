@@ -8,12 +8,11 @@ const IconFile := preload("icon_file.gd")
 const MapFile := preload("../map_making/map_file.gd")
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
-const NewItems := preload("../new_items.gd")
+const NewKinds := preload("../new_kinds.gd")
 const LIST := "made_models.json"
 const OBJECTS := "files/COM/MO.T"
 const ICONS := "files/COM/ICON.T"
 const HELD := "held"
-const ITEMS := "items/"
 const TitleFile := preload("../map_making/title_file.gd")
 const AREA_MEMBERS := 10
 const VERSION := 5 # of what is made from the files: a new one makes them all again
@@ -36,7 +35,7 @@ static func update(notes: PackedStringArray) -> void:
 		if not made.has(file):
 			for one in all_of(file):
 				DirAccess.remove_absolute(ModFiles.folder().path_join(one))
-			if file.begins_with(ITEMS): # (a folder of an item's own: not taken away while there is anything else in it)
+			if _is_of_a_kind(file): # (a folder of an item's own: not taken away while there is anything else in it)
 				DirAccess.remove_absolute(ModFiles.folder().path_join(file.get_base_dir()))
 	if made != before:
 		_write(LIST, JSON.stringify(made, "  ").to_utf8_buffer())
@@ -52,9 +51,9 @@ static func files() -> PackedStringArray:
 
 ## All that is made with a file: "files/COM/ITEM.T/0070.bin" -> itself and ".../0071.bin", its picture
 static func all_of(file: String) -> PackedStringArray:
-	if file.begins_with(ITEMS) and file.ends_with(".tim"):
-		return PackedStringArray(NewItems.PICTURES.map(func(picture: String) -> String: return file.get_base_dir().path_join(picture)))
-	if file.begins_with(HELD) or file.begins_with(ITEMS):
+	if _is_of_a_kind(file) and file.ends_with(".tim"):
+		return PackedStringArray(NewKinds.PICTURES.map(func(picture: String) -> String: return file.get_base_dir().path_join(picture)))
+	if file.begins_with(HELD) or _is_of_a_kind(file):
 		return [file, file.get_basename() + ".tim"]
 	var after := [0, 1]
 	if file.begins_with(AREAS) and int(file.get_file().get_basename()) % AREA_MEMBERS == 0:
@@ -67,6 +66,11 @@ static func all_of(file: String) -> PackedStringArray:
 		after = IconFile.SIZES.keys()
 	return PackedStringArray(after.map(func(count: int) -> String:
 			return "%s/%04d.bin" % [file.get_base_dir(), int(file.get_file().get_basename()) + count]))
+
+
+# Whether it is in a folder of a new kind's own
+static func _is_of_a_kind(file: String) -> bool:
+	return NewKinds.FOLDERS.values().any(func(folder: String) -> bool: return file.begins_with(folder))
 
 
 static func _make(file: String, wanted: Dictionary, notes: PackedStringArray) -> bool:
@@ -104,15 +108,19 @@ static func _wanted() -> Dictionary:
 	const CREATURE_MEMBERS := 5
 	var out := {}
 	var all_shared := _read(ModFiles.area_file(ModFiles.SHARED))
-	var new_items := NewItems.written_out(all_shared)
+	var new_items := NewKinds.written_out(all_shared, NewKinds.ITEMS)
 	for key: String in new_items:
-		var folder := NewItems.folder_of(key)
+		var folder := NewKinds.folder_of(NewKinds.ITEMS, key)
 		if new_items[key].has("model_file"):
 			out[folder + "/model.bin"] = {"source": new_items[key].model_file, "read": _model_of(ModelFile.ITEM)}
 		if new_items[key].has("held_file"):
 			out[folder + "/held.bin"] = {"source": new_items[key].held_file, "read": _model_of(ModelFile.HELD)}
 		if new_items[key].has("icon_file"):
-			out[folder + "/" + NewItems.PICTURES[0]] = {"source": new_items[key].icon_file, "read": _icon}
+			out[folder + "/" + NewKinds.PICTURES[0]] = {"source": new_items[key].icon_file, "read": _icon}
+	var new_creatures := NewKinds.written_out(all_shared, NewKinds.CREATURES)
+	for key: String in new_creatures:
+		if new_creatures[key].has("model_file"):
+			out[NewKinds.folder_of(NewKinds.CREATURES, key) + "/model.bin"] = {"source": new_creatures[key].model_file, "read": _model_of(ModelFile.CREATURE)}
 	var shared: Dictionary = all_shared.get("changed", {})
 	var items: Dictionary = shared.get("item_types", {})
 	var objects: Dictionary = shared.get("object_types", {})

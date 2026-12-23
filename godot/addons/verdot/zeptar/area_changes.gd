@@ -6,7 +6,7 @@ extends RefCounted
 const Area := preload("area.gd")
 const ModFiles := preload("mod_files.gd")
 const AreaData := preload("area_data.gd")
-const NewItems := preload("new_items.gd")
+const NewKinds := preload("new_kinds.gd")
 const Record := preload("record.gd")
 const Space := preload("space.gd")
 const NEAR := 0.0006 # metres: more than a scene's file loses, less than a unit of the game's
@@ -20,14 +20,16 @@ static func scene_of(area: int, changes: Dictionary) -> Area:
 	if data.problem != "":
 		root.free()
 		return null
-	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Objects"
+	root.name = "Area %03d" % area if area != AreaData.SHARED else "Items and Kinds"
 	if changes.has("new_area"):
 		root.take_own(changes)
 	for part: String in changes.get("events_off", []):
 		root.events_off |= 1 << Area.EVENTS.find(part) if Area.EVENTS.has(part) else 0
+	if area == AreaData.SHARED:
+		root.kinds_known = kinds_in(changes)
 	for list: String in data.edited_lists():
 		var folder := Node3D.new()
-		folder.name = Area.FOLDERS[list]
+		folder.name = Area.FOLDERS[list if area != AreaData.SHARED or list != NewKinds.CREATURES else "new_creatures"]
 		folder.set_meta("_edit_lock_", true)
 		root.add_child(folder)
 		folder.owner = root
@@ -42,20 +44,22 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 	var added := {}
 	var seen := {}
 	var names := {}
-	var new_items := {}
+	var new := {}
 	for record in root.records():
 		var difference := difference_of(root, record)
 		if difference.has("behaviour") and difference.behaviour.begins_with("res://"):
 			notes.append("%s: its script is not in the mod's folder, %s, so it is left out." % [record.name, ModFiles.folder()])
 			difference.erase("behaviour")
 		if record.key != "":
-			new_items[record.key] = _new_item(record, difference)
+			new.get_or_add(record.list, {})[record.key] = _new_kind(record, difference)
 			continue
 		if record.index == Record.ADDED:
 			if record.is_plain():
 				difference.merge(_whole_of(root, record))
 			else:
 				difference["copy_of"] = record.copy_of
+			if record.id != "":
+				difference["id"] = record.id
 			added.get_or_add(record.list, []).append(difference)
 			continue
 		seen[[record.list, record.index]] = true
@@ -69,8 +73,8 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		if not difference.is_empty():
 			changed.get_or_add(record.list, {})[str(record.index)] = difference
 	var out := {"format": 1}
-	if not new_items.is_empty():
-		out["new"] = {NewItems.LIST: new_items}
+	if not new.is_empty():
+		out["new"] = new
 	if root.number != AreaData.SHARED:
 		out["area"] = root.number
 	var empty := 1 if root.number == AreaData.SHARED else 2 # (the format, and the area's number)
@@ -85,8 +89,7 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
 	for list: String in added:
-		var most: int = data.room(list) - data.used(list) + out.get("removed", {}).get(list, []).filter(
-				func(index: int) -> bool: return index < data.room(list)).size()
+		var most: int = data.room_for_new(list, out.get("removed", {}).get(list, []))
 		if added[list].size() > most:
 			notes.append("%s: the game has room for %d new ones here; the last %d will be left out." % [
 					Area.FOLDERS[list], most, added[list].size() - most])
@@ -103,12 +106,13 @@ static func _files_and_spells(record: Record) -> Dictionary:
 	return out
 
 
-# An item the mod adds: all of it is in its own record
-static func _new_item(record: Record, difference: Dictionary) -> Dictionary:
+# A kind the mod adds: all of it is in its own record
+static func _new_kind(record: Record, difference: Dictionary) -> Dictionary:
 	var out := {"copy_of": record.copy_of}
-	for text: String in ["items", "descriptions"]:
-		if record.texts.has(text):
-			out["name" if text == "items" else "description"] = record.texts[text]
+	if record.from_area != Record.ADDED:
+		out["from_area"] = record.from_area
+	for text: String in record.texts:
+		out["description" if text == "descriptions" else "name"] = record.texts[text]
 	return out.merged(difference).merged(_files_and_spells(record))
 
 
@@ -119,13 +123,24 @@ static func read(path: String) -> Dictionary:
 	return changes if changes is Dictionary else {}
 
 
-## With what in the mod's file no scene shows (written by hand), so that saving keeps it: names, and new items that are
-## copies of another mod's
-static func with_the_rest(changes: Dictionary, before: Dictionary) -> Dictionary:
-	var items := NewItems.outside(before)
-	if not items.is_empty():
-		changes = {"format": 1}.merged(changes, true)
-		changes["new"] = {NewItems.LIST: changes.get("new", {}).get(NewItems.LIST, {}).merged(items)}
+## The names of the new kinds in a file of changes
+static func kinds_in(changes: Dictionary) -> Array:
+	return NewKinds.FOLDERS.keys().reduce(func(all: Array, list: String) -> Array: return all + changes.get("new", {}).get(list, {}).keys(), [])
+
+
+## With what in the mod's file the scene does not show, so that saving keeps it: names written by hand, new kinds that are
+## copies of another mod's, and those that came into the file since the scene knew it (`known`: Area.kinds_known)
+static func with_the_rest(changes: Dictionary, before: Dictionary, known: Array) -> Dictionary:
+	for list: String in NewKinds.FOLDERS:
+		var kinds := NewKinds.outside(before, list)
+		var in_file: Dictionary = before.get("new", {}).get(list, {})
+		for key: String in in_file:
+			if not known.has(key):
+				kinds[key] = in_file[key]
+		if not kinds.is_empty():
+			changes = {"format": 1}.merged(changes, true)
+			changes["new"] = changes.get("new", {}).duplicate()
+			changes.new[list] = changes.new.get(list, {}).merged(kinds)
 	var others := {}
 	for kind: String in before.get("names", {}):
 		if not Record.TEXTS.has(kind):
@@ -149,9 +164,27 @@ static func own_areas() -> Array:
 	return out
 
 
-## The areas its kinds of creature come from
+## Gives the mod a kind of creature that starts as number `type` of the area `from`: its name. One that is there already, and
+## as the disc has it, is taken again. "" when the file cannot be written.
+static func add_creature_kind(from: int, type: int) -> String:
+	var file := ModFiles.area_file(ModFiles.SHARED)
+	var changes := {"format": 1}.merged(read(file), true)
+	var kinds: Dictionary = changes.get_or_add("new", {}).get_or_add(NewKinds.CREATURES, {})
+	var plain := {"copy_of": type, "from_area": from}
+	for key: String in kinds:
+		if kinds[key].size() == plain.size() and int(kinds[key].get("copy_of", -1)) == type and int(kinds[key].get("from_area", -1)) == from:
+			return key
+	var key := NewKinds.key_for(AreaData.of(from).creature_type_name(type), kinds_in(changes))
+	kinds[key] = plain
+	return key if write(file, changes) else ""
+
+
+## The areas its kinds of creature come from, and the mod's new ones, which any area may have
 static func areas_used(changes: Dictionary) -> Array:
 	var out := []
+	for kind: Dictionary in NewKinds.written_out(read(ModFiles.area_file(ModFiles.SHARED)), NewKinds.CREATURES).values():
+		if not out.has(int(kind.from_area)):
+			out.append(int(kind.from_area))
 	for record: Dictionary in changes.get("changed", {}).get("creature_types", {}).values():
 		if record.has("from_area") and not out.has(int(record.from_area)):
 			out.append(int(record.from_area))
@@ -214,7 +247,7 @@ static func _same_turn(a: Basis, b: Basis) -> bool:
 static func _add_records(data: AreaData, changes: Dictionary, list: String, folder: Node3D) -> void:
 	var removed: Array = changes.get("removed", {}).get(list, [])
 	var changed: Dictionary = changes.get("changed", {}).get(list, {})
-	for index in data.count(list):
+	for index in data.count(list) if data.has_list(list) else 0:
 		if not data.has(list, index) or removed.has(float(index)):
 			continue
 		var record := Record.new()
@@ -228,21 +261,23 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 					record.texts[text] = changes.names[text][str(index)]
 		record.take(data, given)
 		_put(record, folder)
-	if list == NewItems.LIST:
-		var new_items := NewItems.written_out(changes)
-		for key: String in new_items:
+	if data.number == AreaData.SHARED and NewKinds.FOLDERS.has(list):
+		var kinds := NewKinds.written_out(changes, list)
+		for key: String in kinds:
+			var source: AreaData = AreaData.of(int(kinds[key].from_area)) if list == NewKinds.CREATURES else data
 			var record := Record.new()
-			record.set_up_new_item(data, key, new_items[key].copy_of)
-			if new_items[key].has("name"):
-				record.texts["items"] = new_items[key].name
-			if new_items[key].has("description"):
-				record.texts["descriptions"] = new_items[key].description
-			record.take(data, new_items[key])
+			record.set_up_new_kind(source, list, key, kinds[key].copy_of)
+			if kinds[key].has("name"):
+				record.texts["items" if list == NewKinds.ITEMS else "new_creature"] = kinds[key].name
+			if kinds[key].has("description"):
+				record.texts["descriptions"] = kinds[key].description
+			record.take(source, kinds[key])
 			_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):
 		if not addition.has("copy_of") or data.has(list, int(addition.copy_of)):
 			var record := Record.new()
 			record.set_up_added(data, list, int(addition.get("copy_of", Record.ADDED)))
+			record.id = "" # (what an older file says nothing of is known by its place in it)
 			record.take(data, addition)
 			_put(record, folder)
 
@@ -256,7 +291,7 @@ static func _put(record: Record, folder: Node3D) -> void:
 
 static func _removed(data: AreaData, seen: Dictionary, notes: PackedStringArray) -> Dictionary:
 	var out := {}
-	for list: String in data.edited_lists():
+	for list: String in data.edited_lists().filter(data.has_list):
 		var gone := range(data.count(list)).filter(func(index: int) -> bool:
 				return data.has(list, index) and not seen.has([list, index]))
 		if gone.is_empty():

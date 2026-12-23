@@ -1,14 +1,17 @@
-## The items the mod adds to the game's ("new" in its shared.json: Zeptar's docs/MODS.md, "New items"). They have names, not
-## numbers; the Inspector's choices need numbers, so there each name has one of its own, which is in no file.
+## The kinds of item and of creature the mod adds to the game's ("new" in its shared.json: Zeptar's docs/MODS.md, "New items"
+## and "New kinds of creature"). They have names, not numbers; the Inspector's choices need numbers, so there each name has
+## one of its own, which is in no file.
 @tool
 extends RefCounted
 
 const FIRST := 0x100000 # (the game's own numbers end before it)
-const LIST := "item_types"
+const ITEMS := "item_types"
+const CREATURES := "creature_types"
+const FOLDERS := {ITEMS: "items/", CREATURES: "creatures/"} # in the mod, for what is a kind's own
 const PICTURES: Array[String] = ["icon.tim", "icon_wide.tim", "icon_small.tim", "icon_large.tim"] # as icon_file.gd's SIZES
 
 
-## What the Inspector shows for an item: a number is itself
+## What the Inspector shows for a kind: a number is itself
 static func to_choice(item: Variant) -> int:
 	return FIRST + (item.hash() & (FIRST - 1)) if item is String else int(item)
 
@@ -21,10 +24,10 @@ static func from_choice(choice: int, names: Array) -> Variant:
 	return choice
 
 
-## The new items of a file of changes: name -> its record with what it takes from another new one it is a copy of written
+## The new kinds of a list in a file of changes: name -> its record with what it takes from another new one it is a copy of written
 ## out, so that `copy_of` is a number of the disc's. Those that are copies of another mod's are left out: `outside`.
-static func written_out(changes: Dictionary) -> Dictionary:
-	var given: Dictionary = changes.get("new", {}).get(LIST, {})
+static func written_out(changes: Dictionary, list: String) -> Dictionary:
+	var given: Dictionary = changes.get("new", {}).get(list, {})
 	var out := {}
 	for key: String in given: # (one can only be a copy of one before it)
 		var record: Dictionary = given[key]
@@ -36,14 +39,15 @@ static func written_out(changes: Dictionary) -> Dictionary:
 				continue
 			record = out[like].merged(record, true)
 			like = out[like].copy_of
-		out[key] = record.merged({"copy_of": int(like)}, true)
+		if list == ITEMS or record.has("from_area"): # (a creature's kind is some area's)
+			out[key] = record.merged({"copy_of": int(like)}, true)
 	return out
 
 
 ## Those written by hand that the editor cannot show
-static func outside(changes: Dictionary) -> Dictionary:
-	var shown := written_out(changes)
-	var given: Dictionary = changes.get("new", {}).get(LIST, {})
+static func outside(changes: Dictionary, list: String) -> Dictionary:
+	var shown := written_out(changes, list)
+	var given: Dictionary = changes.get("new", {}).get(list, {})
 	var out := {}
 	for key: String in given:
 		if not shown.has(key):
@@ -60,7 +64,7 @@ static func is_key(text: String) -> bool:
 static func key_for(title: String, taken: Array) -> String:
 	var key := RegEx.create_from_string("[^a-z0-9]+").sub(title.to_lower(), "_", true).trim_prefix("_").trim_suffix("_")
 	if not is_key(key):
-		key = "item"
+		key = "kind"
 	var out := key
 	var count := 2
 	while taken.has(out):
@@ -70,5 +74,5 @@ static func key_for(title: String, taken: Array) -> String:
 
 
 ## The folder in the mod its own models and pictures are made into
-static func folder_of(key: String) -> String:
-	return "items/" + key
+static func folder_of(list: String, key: String) -> String:
+	return FOLDERS[list] + key

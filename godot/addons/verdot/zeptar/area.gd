@@ -6,12 +6,14 @@ extends Node3D
 const AreaData := preload("area_data.gd")
 const MapFile := preload("map_making/map_file.gd")
 const Record := preload("record.gd")
+const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
 const START := "Start" # the node where the player comes in, looking as a camera does
 const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Items", "creature_types": "Creature Types", "blocks": "Blocks",
-		"item_types": "Items", "object_types": "Object Kinds", "magic": "Magic"}
+		"item_types": "Items", "new_creatures": "Creatures", "object_types": "Object Kinds", "magic": "Magic"}
 
 @export_storage var number := AreaData.SHARED
+@export_storage var kinds_known := [] ## (the shared kinds) names of the mod's new ones its file had when it was opened or saved
 @export_storage var own := false ## whether the mod adds it to the game's areas; if not, it is the disc's
 
 ## Parts of the area's own code that do not run: Zeptar's docs/MODS.md, "An area's own events" (bits, as EVENTS has them)
@@ -115,18 +117,23 @@ func records() -> Array[Record]:
 	return out
 
 
-## The kinds of creature things here can be: the area's own, and those the mod took from other areas
+## The kinds of creature things here can be: the area's own by number, and the mod's new ones by name
 func creature_kinds() -> Array:
-	return range(area_data().count("creature_types")).filter(func(type: int) -> bool: return creature_model(type) != null)
+	return range(area_data().count("creature_types")).filter(func(type: int) -> bool: return creature_model(type) != null) \
+			+ SharedKinds.new_creatures().keys()
 
 
-func creature_title(type: int) -> String:
+func creature_title(type: Variant) -> String:
+	if type is String:
+		return SharedKinds.creature_name(type)
 	var source := _source_of(type)
 	return source[0].creature_type_name(source[1])
 
 
 ## null when the area has no such kind: the number is free
-func creature_model(type: int) -> Mesh:
+func creature_model(type: Variant) -> Mesh:
+	if type is String:
+		return SharedKinds.creature_model(type)
 	var own := kind(type)
 	if own != null and own.model_file != "":
 		return area_data().model_in(own.model_file)
@@ -175,6 +182,8 @@ func _source_of(type: int) -> Array:
 
 ## Where a list's new records go
 func folder(list: String) -> Node:
+	if number == AreaData.SHARED and list == "creature_types":
+		list = "new_creatures"
 	var found := get_node_or_null(NodePath(FOLDERS[list]))
 	return found if found != null else self
 

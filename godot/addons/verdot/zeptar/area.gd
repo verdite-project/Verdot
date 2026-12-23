@@ -7,9 +7,11 @@ const AreaData := preload("area_data.gd")
 const LightPlace := preload("light_place.gd")
 const LightShare := preload("light_share.gd")
 const MapFile := preload("map_making/map_file.gd")
+const MapPiece := preload("map_piece.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
 const Space := preload("space.gd")
+const LOCKED := "_edit_lock_" # (the editor's)
 const START := "Start" # the node where the player comes in, looking as a camera does
 const FOLDERS := {"creatures": "Creatures", "objects": "Objects", "items": "Items", "creature_types": "Creature Types", "blocks": "Blocks",
 		"item_types": "Items", "new_creatures": "Creatures", "object_types": "Object Kinds", "magic": "Magic"}
@@ -68,12 +70,28 @@ func own_map() -> MapFile:
 
 ## How far along a ray (Godot's space) what is walked on is first met; INF when it is not
 func distance_along(from: Vector3, direction: Vector3) -> float:
-	if not own:
-		return area_data().distance_along(from, direction)
-	var hit := {}
+	var nearest := INF
+	for part: Node3D in records().filter(func(record: Record) -> bool: return record.list == "blocks") + pieces():
+		var place := part.global_transform.affine_inverse()
+		nearest = minf(nearest, part.distance_along(place * from, place.basis * direction))
 	if own_map() != null and own_map().ground != null:
-		hit = own_map().ground.intersect_ray(from, direction)
-	return from.distance_to(hit.position) if not hit.is_empty() else INF
+		var hit := own_map().ground.intersect_ray(from, direction)
+		nearest = minf(nearest, from.distance_to(hit.position) if not hit.is_empty() else INF)
+	return nearest
+
+
+## The maps of the mod's put in it
+func pieces() -> Array:
+	return find_children("*", "Node3D").filter(func(node: Node) -> bool: return node is MapPiece)
+
+
+func take_pieces(given: Array) -> void:
+	for one: Dictionary in given:
+		var piece := MapPiece.new()
+		piece.name = String(one.get("files", "Piece")).get_file().capitalize()
+		piece.take(one)
+		add_child(piece, true)
+		piece.owner = self
 
 
 ## "new_area" of the mod's file (Zeptar's docs/MODS.md), and back
@@ -156,6 +174,19 @@ func records() -> Array[Record]:
 	var out: Array[Record] = []
 	_gather(self, out)
 	return out
+
+
+## Whether the blocks of its map can be picked in the view
+func is_map_edited() -> bool:
+	return records().any(func(record: Record) -> bool: return record.list == "blocks" and not record.has_meta(LOCKED))
+
+
+func let_map_be_edited(on: bool) -> void:
+	for record in records():
+		if record.list == "blocks" and on:
+			record.remove_meta(LOCKED)
+		elif record.list == "blocks":
+			record.set_meta(LOCKED, true)
 
 
 ## The kinds of creature things here can be: the area's own by number, and the mod's new ones by name
@@ -292,9 +323,9 @@ func _get_configuration_warnings() -> PackedStringArray:
 	var out := PackedStringArray()
 	if area_data().problem != "":
 		out.append(area_data().problem)
-	if own and own_map() == null:
-		out.append("Choose the glTF file its map is made from (Map File).")
-	elif own:
+	if own and own_map() == null and pieces().is_empty() and records().all(func(record: Record) -> bool: return record.list != "blocks"):
+		out.append("It has no map: choose a glTF file for it (Map File), or copy pieces of the game's areas into it.")
+	elif own_map() != null:
 		out.append_array(own_map().notes)
 		if own_map().problem != "":
 			out.append(own_map().problem)

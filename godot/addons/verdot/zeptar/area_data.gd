@@ -10,8 +10,8 @@ const SHARED := -1                  # not an area: the kinds of item and object 
 const NEW := 100                    # what every area of the mod's own with a name starts from: nothing
 const NOTHING := 0xFFFF        # an item's or a kind's number for none
 ## Worked out from where the node stands, so not in the Inspector
-const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation"]
-const PLACED_LISTS: Array[String] = ["creatures", "objects", "items"] # what can be moved, added and taken away
+const PLACED: Array[String] = ["position", "cell", "offset", "block", "y_offset", "facing", "rotation", "turn"]
+const PLACED_LISTS: Array[String] = ["creatures", "objects", "items", "blocks"] # what can be moved, added and taken away
 
 static var _read_files := {} # glTF file -> [when it was written, Mesh or null]
 static var _read := {} # area number -> AreaData, shared by all that show it
@@ -219,23 +219,8 @@ static func model_in(file: String) -> Mesh:
 	return _read_files[file][1]
 
 
-## How far along a ray (Godot's space) what is walked on is first met; INF when it is not
-func distance_along(from: Vector3, direction: Vector3) -> float:
-	var nearest := INF
-	for index in count("blocks"):
-		var block := record("blocks", index)
-		var ground := _ground_of(int(block.part)) if not block.is_empty() else null
-		if ground == null:
-			continue
-		var place := Transform3D(Basis.from_euler(Space.block_turn_to_godot(int(block.turn))),
-				Space.position_to_godot(block.position)).affine_inverse()
-		var hit := ground.intersect_ray(place * from, place.basis * direction)
-		if not hit.is_empty():
-			nearest = minf(nearest, (place * from).distance_to(hit.position))
-	return nearest
-
-
-func _ground_of(part: int) -> TriangleMesh:
+## What is walked on of a part of the map, null when there is nothing
+func ground_of(part: int) -> TriangleMesh:
 	if not _ground.has(part):
 		var mesh := model("walked_%d" % part)
 		_ground[part] = mesh.generate_triangle_mesh() if mesh != null else null

@@ -14,6 +14,7 @@ Open `godot/` in Godot. A new project asks which game it is for. That cannot be 
 another game.
 
 - [New areas for Shadow Tower](docs/zeptar/new-areas.md)
+- [Changing the game's maps](docs/zeptar/maps.md)
 - [Stories for Shadow Tower](docs/zeptar/stories.md)
 
 ## What is where

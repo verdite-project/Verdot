@@ -25,6 +25,7 @@ static func scene_of(id: Variant, changes: Dictionary) -> Area:
 	root.name = "Items and Kinds" if area == AreaData.SHARED else root.key.capitalize() if root.key != "" else "Area %03d" % area
 	if changes.has("new_area"):
 		root.take_own(changes)
+	root.take_pieces(changes.get("pieces", []))
 	root.take_lighting(changes.get("lighting", {}))
 	for part: String in changes.get("events_off", []):
 		root.events_off |= 1 << Area.EVENTS.find(part) if Area.EVENTS.has(part) else 0
@@ -61,7 +62,9 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 				difference.merge(_whole_of(root, record))
 			else:
 				difference["copy_of"] = record.copy_of
-			if record.id != "":
+				if record.from_area != Record.ADDED:
+					difference["from_area"] = record.from_area
+			if record.id != "" and record.list != "blocks":
 				difference["id"] = record.id
 			added.get_or_add(record.list, []).append(difference)
 			continue
@@ -88,7 +91,7 @@ static func of_scene(root: Area, notes: PackedStringArray) -> Dictionary:
 		out["new_area"] = root.own_settings()
 		if root.title != "" and root.key == "":
 			names["areas"] = {str(root.number): root.title}
-	for part: Array in [["lighting", root.lighting() if root.number != AreaData.SHARED else {}], ["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
+	for part: Array in [["pieces", root.pieces().map(func(piece: Node3D) -> Dictionary: return piece.to_json(place_in(root, piece).origin))], ["lighting", root.lighting() if root.number != AreaData.SHARED else {}], ["changed", changed], ["removed", _removed(data, seen, notes)], ["added", added], ["names", names]]:
 		if not part[1].is_empty():
 			out[part[0]] = part[1]
 	for list: String in added:
@@ -194,7 +197,7 @@ static func areas_used(changes: Dictionary) -> Array:
 	for kind: Dictionary in NewKinds.written_out(read(ModFiles.area_file(ModFiles.SHARED)), NewKinds.CREATURES).values():
 		if not out.has(int(kind.from_area)):
 			out.append(int(kind.from_area))
-	for record: Dictionary in changes.get("changed", {}).get("creature_types", {}).values():
+	for record: Dictionary in changes.get("changed", {}).get("creature_types", {}).values() + changes.get("added", {}).get("blocks", []):
 		if record.has("from_area") and not out.has(int(record.from_area)):
 			out.append(int(record.from_area))
 	return out
@@ -225,6 +228,8 @@ static func difference_of(root: Node3D, record: Record) -> Dictionary:
 		out["position"] = Space.position_to_game(place.origin)
 	if disc.has("facing") and Space.facing_to_game(place.basis) != posmod(int(disc.facing), Space.TURN):
 		out["facing"] = Space.facing_to_game(place.basis)
+	if disc.has("turn") and Space.block_turn_to_game(place.basis) != int(disc.turn) & 3:
+		out["turn"] = Space.block_turn_to_game(place.basis)
 	if disc.has("rotation") and not _same_turn(place.basis.orthonormalized(), Space.rotation_to_godot(disc.rotation)):
 		out["rotation"] = Space.rotation_to_game(place.basis)
 	return out
@@ -285,16 +290,19 @@ static func _add_records(data: AreaData, changes: Dictionary, list: String, fold
 			record.take(source, kinds[key])
 			_put(record, folder)
 	for addition: Dictionary in changes.get("added", {}).get(list, []):
-		if not addition.has("copy_of") or data.has(list, int(addition.copy_of)):
+		var source: AreaData = AreaData.of(int(addition.from_area)) if addition.has("from_area") else data
+		if not addition.has("copy_of") or source.has(list, int(addition.copy_of)):
 			var record := Record.new()
-			record.set_up_added(data, list, int(addition.get("copy_of", Record.ADDED)))
+			record.from_area = int(addition.get("from_area", Record.ADDED))
+			record.set_up_added(source, list, int(addition.get("copy_of", Record.ADDED)))
+			record.home = data.number
 			record.id = "" # (what an older file says nothing of is known by its place in it)
 			record.take(data, addition)
 			_put(record, folder)
 
 
 static func _put(record: Record, folder: Node3D) -> void:
-	if not record.can_move():
+	if not record.can_move() or record.list == "blocks": # (the map stays where it is until Edit Map is on)
 		record.set_meta("_edit_lock_", true)
 	folder.add_child(record, true)
 	record.owner = folder.owner

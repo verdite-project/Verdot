@@ -41,6 +41,26 @@ static func block_turn_to_godot(turn: int) -> Vector3:
 	return Vector3(0, (turn & 3) * PI / 2, 0)
 
 
+static func block_turn_to_game(basis: Basis) -> int:
+	return roundi(basis.orthonormalized().get_euler().y / (PI / 2)) & 3
+
+
+## The nearest place a block can be: on the cells' corners, its height in steps
+static func on_cells(at: Vector3) -> Vector3:
+	const STEPS := Vector3(4.096, 0.128, 4.096)
+	return (at / STEPS).round() * STEPS
+
+
+## Puts a node that was moved where a block can be, turned as given
+static func keep_on_cells(node: Node3D, turned: Basis) -> void:
+	var place := Transform3D(turned, on_cells(node.position))
+	if node.transform.is_equal_approx(place):
+		return
+	node.set_notify_transform(false)
+	node.transform = place
+	node.set_notify_transform(true)
+
+
 ## The player's, looking as a camera of Godot's does
 static func heading_to_game(camera: Basis) -> int:
 	return _units(camera.get_euler().y)

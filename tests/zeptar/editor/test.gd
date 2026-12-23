@@ -48,6 +48,8 @@ func _run() -> void:
 	_options(dock)
 	await _play(dock)
 	await _own_area(dock)
+	await _reshaped(dock)
+	await _pasted_together(dock)
 	await _package(dock)
 	print("%d of %d failed" % [_failed, _checked])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -103,7 +105,7 @@ func _unchanged(dock: Dock, number: int) -> void:
 	# what does not fly has a floor just under itself, so the blocks are where and turned as the game has them (aside: many
 	# stand on the line between two blocks, which a ray can slip through)
 	const ASIDE := Vector3(0.011, 0.5, 0.017)
-	var on_floor := creatures.filter(func(r: Record) -> bool: return absf(data.distance_along(r.position + ASIDE, Vector3.DOWN) - ASIDE.y) < 0.05)
+	var on_floor := creatures.filter(func(r: Record) -> bool: return absf(area.distance_along(r.position + ASIDE, Vector3.DOWN) - ASIDE.y) < 0.05)
 	_check("  the creatures stand on them (%d of %d)" % [on_floor.size(), creatures.size()], on_floor.size() * 2 >= creatures.size())
 	EditorInterface.save_scene()
 	await _frames(2)
@@ -669,6 +671,85 @@ func _own_area(dock: Dock) -> void:
 	_check("  and the game is played there", all.contains("Teleported: area 100 at") and all.contains("area 100 is new: my-mod/hall") and not all.contains("left out"))
 	print(all)
 	dock.game.stop()
+
+
+# The map of one of the disc's areas changed: blocks taken out, moved and copied, one of another area's, and a glTF file's map
+func _reshaped(dock: Dock) -> void:
+	dock.open_area(7 if AreaChanges.read(ModFiles.area_file(7)).is_empty() else 5)
+	await _frames(5)
+	var other := dock.current_area()
+	var theirs: Record = other.records().filter(func(record: Record) -> bool: return record.list == "blocks" and record._visual is MeshInstance3D)[0]
+	var pasted := theirs.duplicate() as Record
+	var creature: Record = other.records().filter(func(record: Record) -> bool: return record.list == "creatures")[0]
+	var kind_there := creature.title()
+	var their_creature := creature.duplicate() as Record
+	dock.open_area(17)
+	await _frames(5)
+	var area := dock.current_area()
+	var blocks: Array = area.records().filter(func(record: Record) -> bool: return record.list == "blocks")
+	_check("the map of an area is locked until it is to be edited", not area.is_map_edited() and blocks[0].has_meta(Area.LOCKED))
+	area.let_map_be_edited(true)
+	_check("  and then it is not", area.is_map_edited() and not blocks[0].has_meta(Area.LOCKED))
+	var before := AreaChanges.read(ModFiles.area_file(17))
+	var gone: int = blocks[0].index
+	blocks[0].free()
+	var moved: Record = blocks[1]
+	moved.position += Vector3(4.2, 0.1, 0)
+	moved.rotation.y += PI / 2 + 0.1
+	await _frames(2)
+	_check("  a block stays on the cells", Space.on_cells(moved.position).is_equal_approx(moved.position)
+			and moved.position.is_equal_approx(Space.position_to_godot(moved.disc_values().position) + Vector3(4.096, 0.128, 0)))
+	var folder := area.folder("blocks")
+	var copy := (blocks[2] as Record).duplicate() as Record
+	for one: Record in [copy, pasted]:
+		folder.add_child(one, true)
+		one.owner = area
+	copy.position += Vector3(0, 0, 40.96)
+	pasted.position = copy.position + Vector3(4.096, 0, 0)
+	area.folder("creatures").add_child(their_creature, true)
+	their_creature.owner = area
+	their_creature.position = pasted.position
+	var piece := dock.add_piece(area, MAP, Vector3(311.0, -262.1, -300.0))
+	await _frames(3)
+	_check("  one of another area's is drawn as it is there", pasted.copy_of == theirs.index and pasted.from_area == other.number and pasted._visual is MeshInstance3D)
+	_check("  a creature of another area's stays what it is", their_creature.title() == kind_there and their_creature.all_values().type is String)
+	var stand: Vector3 = piece.position + MapFile.of(MAP).floor_near_middle() - MapFile.ORIGIN
+	_check("  a file's map is on the cells, and has a floor", Space.on_cells(piece.position).is_equal_approx(piece.position)
+			and absf(area.distance_along(stand + Vector3.UP, Vector3.DOWN) - 1.0) < 0.01)
+	EditorInterface.save_scene()
+	await _frames(2)
+	var json := AreaChanges.read(ModFiles.area_file(17))
+	var added: Array = json.added.blocks
+	_check("  all is in the mod", json.removed.blocks == [float(gone)] and json.changed.blocks.size() == 1
+			and json.changed.blocks[str(moved.index)].turn == float(int(moved.disc_values().turn) + 1 & 3)
+			and added.size() == 2 and added[0] == {"copy_of": float(copy.copy_of), "position": added[0].position}
+			and added[1].from_area == float(other.number) and added[1].copy_of == float(theirs.index))
+	_check("  and the file's map with it", json.pieces.size() == 1 and json.pieces[0].map_file == MAP
+			and FileAccess.file_exists("%s/%s/walked.bin" % [ModFiles.folder(), json.pieces[0].files]))
+	var again := AreaChanges.scene_of(17, json)
+	_check("  made again from the mod, the same", AreaChanges._whole(AreaChanges.of_scene(again, PackedStringArray())) == AreaChanges._whole(json))
+	again.free()
+	AreaChanges.write(ModFiles.area_file(17), before)
+
+
+# An area of the mod's own with no map but blocks of the game's
+func _pasted_together(dock: Dock) -> void:
+	var from := AreaChanges.scene_of(17, {})
+	var theirs: Array = from.records().filter(func(record: Record) -> bool: return record.list == "blocks").slice(0, 3)
+	var key := dock.new_area("")
+	await _frames(5)
+	var area := dock.current_area()
+	_check("an area without a map is new", key != "" and area.key == key and area._get_configuration_warnings().size() == 1)
+	for record: Record in theirs:
+		var block := record.duplicate() as Record
+		area.folder("blocks").add_child(block, true)
+		block.owner = area
+	from.free()
+	EditorInterface.save_scene()
+	await _frames(2)
+	var json := AreaChanges.read(ModFiles.area_file(key))
+	_check("  it is made of the game's blocks", json.added.blocks.size() == 3
+			and json.added.blocks.all(func(block: Dictionary) -> bool: return block.from_area == 17.0) and area._get_configuration_warnings().is_empty())
 
 
 # One made before areas had names: it opens, saves and is made as it was

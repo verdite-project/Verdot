@@ -31,7 +31,8 @@ const PLAYERS_MAGIC := 18 # (only the player's can have a script)
 @export_storage var list := ""
 @export_storage var index := ADDED   ## its number in the area's list; ADDED: not on the disc
 @export_storage var copy_of := ADDED ## the number of the one it is a copy of: an added one's, or a kind's that starts from another
-@export_storage var from_area := ADDED ## (a kind of creature) the area copy_of is in; ADDED: this one
+@export_storage var from_area := ADDED ## (a kind of creature, a block) the area copy_of is in; ADDED: this one
+@export_storage var home := AreaData.SHARED ## the area `index` and `copy_of` are numbers of, where it is one put in an area
 @export_storage var id := "" ## (a thing the mod adds) what the players' saves and the mod's scripts know it by
 @export_storage var key := "" ## (an item, magic or kind of creature the mod adds) its name in the mod's files, "moon_blade"; "" for the disc's
 @export_storage var texts := {}      ## (an item's kind) "items" or "descriptions", or (magic) "magic" or "magic_descriptions" -> what the mod calls it
@@ -51,6 +52,7 @@ var _walked: Node3D
 func set_up(data: AreaData, in_list: String, number: int) -> void:
 	list = in_list
 	index = number
+	home = data.number
 	_place(disc_values_in(data))
 	name = "%s %d" % [data.name_of(list, disc_values_in(data), number), number]
 
@@ -60,6 +62,7 @@ func set_up_added(data: AreaData, in_list: String, of := ADDED) -> void:
 	list = in_list
 	index = ADDED
 	copy_of = of
+	home = data.number
 	id = _new_id()
 	_place(disc_values_in(data))
 	name = "New %s" % (SharedKinds.item_name(data, of) if in_list == "item_types" else data.name_of(list, disc_values_in(data)))
@@ -138,7 +141,7 @@ func title() -> String:
 
 # Its name in the mod's files, which scripts find it by: a kind's of the mod's own, or a thing's it adds to an area
 func _has_name() -> bool:
-	return key != "" or (index == ADDED and can_move())
+	return key != "" or (index == ADDED and can_move() and list != "blocks")
 
 
 func can_move() -> bool:
@@ -162,6 +165,8 @@ func refresh() -> void:
 		return
 	set_meta("_edit_group_", true) # (a click on what is drawn picks this node)
 	var now := all_values()
+	if list == "blocks" and from_area != ADDED:
+		data = AreaData.of(from_area)
 	var mesh: Mesh = _area().creature_model(_number_or_name(now.type)) if list == "creatures" else data.model(data.model_name(list, now)) \
 			if list == "blocks" else SharedKinds.mesh(data, list, now)
 	if mesh != null:
@@ -170,15 +175,51 @@ func refresh() -> void:
 		_visual = _marker()
 	if list != "blocks":
 		return
-	rotation = Space.block_turn_to_godot(int(now.turn))
 	if data.model("walked_%d" % now.part) != null:
 		_walked = _mesh_node(data.model("walked_%d" % now.part))
 		_walked.visible = _area().show_walked
 
 
+## (a block) How far along a ray, in this node's space, what is walked on is first met; INF when it is not
+func distance_along(from: Vector3, direction: Vector3) -> float:
+	var data := AreaData.of(from_area) if from_area != ADDED else _data()
+	var ground: TriangleMesh = data.ground_of(int(all_values().part)) if data != null and data.problem == "" else null
+	var hit := ground.intersect_ray(from, direction) if ground != null else {}
+	return from.distance_to(hit.position) if not hit.is_empty() else INF
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and list == "blocks":
+		Space.keep_on_cells(self, Basis.from_euler(Space.block_turn_to_godot(Space.block_turn_to_game(basis))))
+
+
 func _enter_tree() -> void:
+	set_notify_transform(list == "blocks")
+	_come_from_another_area()
 	_tell_copies_apart()
 	refresh.call_deferred()
+
+
+# Pasted from another area's scene: its numbers are that area's
+func _come_from_another_area() -> void:
+	var area := _area()
+	if area == null or not can_move() or home < 0 or area.number == home or area.number < 0 or AreaData.of(home).problem != "":
+		return
+	if list == "blocks":
+		if from_area == ADDED:
+			copy_of = index if index != ADDED else copy_of
+			from_area = home
+	else:
+		var all: Dictionary = AreaData.of(home).record(list, copy_of if copy_of != ADDED else index).merged(values, true)
+		for field: String in AreaData.PLACED:
+			all.erase(field)
+		if list == "creatures" and not all.type is String:
+			all.type = load("res://addons/verdot/zeptar/area_changes.gd").add_creature_kind(home, int(all.type)) # (it preloads this file)
+		values = all
+		copy_of = ADDED
+	index = ADDED
+	home = area.number
+	id = _new_id()
 
 
 # A duplicated node has its original's number. The one that comes later among the nodes is the copy.

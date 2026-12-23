@@ -13,6 +13,7 @@ const MapFile := preload("map_making/map_file.gd")
 const ModFiles := preload("mod_files.gd")
 const NewKinds := preload("new_kinds.gd")
 const ModOptions := preload("mod_options.gd")
+const MapPiece := preload("map_piece.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
 const StoryFileEditing := preload("story/story_file_editing.gd")
@@ -36,6 +37,7 @@ var _area_part := VBoxContainer.new()
 var _new_item := Button.new() # (the shared kinds' part)
 var _new_magic := Button.new()
 var _walked := CheckBox.new()
+var _map_edit := CheckBox.new()
 var _invincible := CheckBox.new()
 var _what := OptionButton.new()
 var _counts := Label.new()
@@ -85,6 +87,7 @@ func show_area(area: Area) -> void:
 	_what.clear()
 	if _area_part.visible:
 		_walked.set_pressed_no_signal(area.show_walked)
+		_map_edit.set_pressed_no_signal(area.is_map_edited())
 		_list_kinds(area)
 		count()
 
@@ -164,6 +167,9 @@ func _areas_tab() -> Control:
 	var add_area := _button("New Area...", _choose_map)
 	add_area.tooltip_text = "Adds an area to the game, with a map made from a glTF file"
 	open.add_child(add_area)
+	var add_empty := _button("New Empty Area", new_area.bind(""))
+	add_empty.tooltip_text = "Adds an area to the game without a map, for pieces copied from the game's areas"
+	open.add_child(add_empty)
 	tab.add_child(open)
 	var behaviour := _button("Behaviour", edit_behaviour)
 	behaviour.tooltip_text = "Opens the selected creature's, object's or item's script, made first when it has none"
@@ -194,6 +200,16 @@ func _areas_tab() -> Control:
 	var borrow := _button("Add Creature From Area...", _choose_creature)
 	borrow.tooltip_text = "Adds a creature of another area's, with its model and what it can do"
 	_area_part.add_child(borrow)
+	_map_edit.text = "Edit Map"
+	_map_edit.tooltip_text = "The pieces the area's map is made of can be picked, moved, turned, copied and deleted. Copies can be pasted in another area's scene."
+	_map_edit.toggled.connect(func(on: bool) -> void:
+		if current_area() != null:
+			current_area().let_map_be_edited(on))
+	_area_part.add_child(_map_edit)
+	_area_part.add_child(_button("Add Map Piece From File...", func() -> void:
+		_choose_file(EditorFileDialog.FILE_MODE_OPEN_FILE, ["*.glb, *.gltf ; glTF files"], func(file: String) -> void:
+			if current_area() != null:
+				add_piece(current_area(), ProjectSettings.localize_path(file), _ahead(current_area())))))
 	var light := _button("Add Light", func() -> void:
 		if current_area() != null:
 			add_light(current_area(), _ahead(current_area())))
@@ -244,22 +260,19 @@ func _choose_map() -> void:
 			new_area(ProjectSettings.localize_path(file)))
 
 
-## Adds an area to the mod with a glTF file of the project's as its map, and opens it. It is named after
-## the file. Its name, or "", and said why, when it cannot be.
+## Adds an area to the mod with a glTF file of the project's as its map ("": without one yet), and opens it. It is named
+## after the file. Its name, or "", and said why, when it cannot be.
 func new_area(map_file: String) -> String:
 	var taken := AreaChanges.own_areas().map(func(area: Dictionary) -> Variant: return area.area)
-	if not map_file.begins_with("res://"):
-		say("Put %s in the project's folder first: the area's map is made from it again when it changes." % map_file.get_file())
+	var problem := _why_no_map(map_file) if map_file != "" else ""
+	if problem != "":
+		say(problem)
 		return ""
 	if taken.size() >= MOST_AREAS:
 		say("The mod has %d areas of its own already: the game has no room for another." % taken.size())
 		return ""
-	var map: MapFile = MapFile.of(map_file)
-	if map.problem != "":
-		say(map.problem)
-		return ""
 	var key := NewKinds.key_for(map_file.get_file().get_basename(), taken, "area")
-	var start: Vector3 = map.floor_near_middle()
+	var start: Vector3 = MapFile.of(map_file).floor_near_middle() if map_file != "" else MapFile.ORIGIN
 	var changes := {"format": 1, "new_area": {"name": "NEW AREA", "map_file": map_file, "light": "tower", "sounds": 17, "music": 17,
 			"start": {"position": Space.position_to_game(start), "heading": 0}}}
 	if not AreaChanges.write(ModFiles.area_file(key), changes) or not (ModFiles.exists() or ModFiles.set_details({})):
@@ -327,14 +340,7 @@ func add_record(area: Area, choice: Dictionary, at: Vector3) -> Record:
 	record.take(area.area_data(), choice.values)
 	record.position = at
 	var folder := area.folder(choice.list)
-	undo.create_action("Add %s" % record.name.trim_prefix("New "), UndoRedo.MERGE_DISABLE, area)
-	undo.add_do_method(folder, "add_child", record, true)
-	undo.add_do_property(record, "owner", area)
-	undo.add_do_reference(record)
-	undo.add_undo_method(folder, "remove_child", record)
-	undo.commit_action()
-	EditorInterface.get_selection().clear()
-	EditorInterface.get_selection().add_node(record)
+	_add_node(area, folder, record, record.name.trim_prefix("New "))
 	return record
 
 
@@ -343,15 +349,40 @@ func add_light(area: Area, at: Vector3) -> LightPlace:
 	var place := LightPlace.new()
 	place.name = "Light"
 	place.position = at
-	undo.create_action("Add Light", UndoRedo.MERGE_DISABLE, area)
-	undo.add_do_method(area, "add_child", place, true)
-	undo.add_do_property(place, "owner", area)
-	undo.add_do_reference(place)
-	undo.add_undo_method(area, "remove_child", place)
+	_add_node(area, area, place, "Light")
+	return place
+
+
+## Adds a glTF file's map to the area, with undo. Null, and said why, when it cannot be.
+func add_piece(area: Area, map_file: String, at: Vector3) -> MapPiece:
+	var problem := _why_no_map(map_file)
+	if problem != "":
+		say(problem)
+		return null
+	var piece := MapPiece.new()
+	piece.name = map_file.get_file().get_basename().capitalize()
+	piece.map_file = map_file
+	piece.position = Space.on_cells(at)
+	_add_node(area, area, piece, piece.name)
+	return piece
+
+
+# Why a file cannot be a map of the mod's, "" when it can
+func _why_no_map(map_file: String) -> String:
+	if not map_file.begins_with("res://"):
+		return "Put %s in the project's folder first: the area's map is made from it again when it changes." % map_file.get_file()
+	return MapFile.of(map_file).problem
+
+
+func _add_node(area: Area, parent: Node, node: Node3D, called: String) -> void:
+	undo.create_action("Add %s" % called, UndoRedo.MERGE_DISABLE, area)
+	undo.add_do_method(parent, "add_child", node, true)
+	undo.add_do_property(node, "owner", area)
+	undo.add_do_reference(node)
+	undo.add_undo_method(parent, "remove_child", node)
 	undo.commit_action()
 	EditorInterface.get_selection().clear()
-	EditorInterface.get_selection().add_node(place)
-	return place
+	EditorInterface.get_selection().add_node(node)
 
 
 ## Adds a new item or magic to the shared kinds' scene, a copy of one there, with undo

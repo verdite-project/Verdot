@@ -6,6 +6,7 @@ extends RefCounted
 const AREAS := "files/COM/FDAT.T"
 const IconFile := preload("icon_file.gd")
 const MapFile := preload("../map_making/map_file.gd")
+const MapPiece := preload("../map_piece.gd")
 const ModelFile := preload("model_file.gd")
 const ModFiles := preload("../mod_files.gd")
 const NewKinds := preload("../new_kinds.gd")
@@ -37,7 +38,7 @@ static func update(notes: PackedStringArray) -> void:
 		if not made.has(file):
 			for one in all_of(file):
 				DirAccess.remove_absolute(ModFiles.folder().path_join(one))
-			if _is_of_a_kind(file): # (a folder of an item's own: not taken away while there is anything else in it)
+			if _is_of_a_kind(file) or _is_piece(file): # (a folder of an item's own: not taken away while there is anything else in it)
 				DirAccess.remove_absolute(ModFiles.folder().path_join(file.get_base_dir()))
 	if made != before:
 		_write(LIST, JSON.stringify(made, "  ").to_utf8_buffer())
@@ -55,6 +56,8 @@ static func files() -> PackedStringArray:
 static func all_of(file: String) -> PackedStringArray:
 	if _is_of_a_kind(file) and file.ends_with(".tim"):
 		return _beside(file, NewKinds.PICTURES)
+	if _is_piece(file):
+		return _beside(file, MAP_FILES)
 	if file.begins_with(ModFiles.AREAS + "/"):
 		return _beside(file, MAP_FILES) if file.get_file() == MAP_FILES[0] else PackedStringArray([file])
 	if file.begins_with(HELD) or _is_of_a_kind(file):
@@ -74,6 +77,16 @@ static func all_of(file: String) -> PackedStringArray:
 
 static func _beside(file: String, names: Array[String]) -> PackedStringArray:
 	return PackedStringArray(names.map(func(name: String) -> String: return file.get_base_dir().path_join(name)))
+
+
+static func _is_piece(file: String) -> bool:
+	return file.begins_with(MapPiece.FOLDER + "/")
+
+
+static func _want_pieces(changes: Dictionary, out: Dictionary) -> void:
+	for piece: Dictionary in changes.get("pieces", []):
+		if piece.get("map_file", "") != "":
+			out["%s/%s" % [piece.files, MAP_FILES[0]]] = {"source": piece.map_file, "read": MapFile.of}
 
 
 # Whether it is in a folder of a new kind's own
@@ -147,6 +160,7 @@ static func _wanted() -> Dictionary:
 	for file in DirAccess.get_files_at(maps) if DirAccess.dir_exists_absolute(maps) else PackedStringArray():
 		var area := int(file.get_basename())
 		var changes := _read(maps.path_join(file))
+		_want_pieces(changes, out)
 		var map: String = changes.get("new_area", {}).get("map_file", "")
 		if map != "":
 			out["%s/%04d.bin" % [AREAS, area * AREA_MEMBERS + 1]] = {"source": map, "read": MapFile.of}
@@ -165,7 +179,9 @@ static func _wanted() -> Dictionary:
 # Those of the mod's areas with names
 static func _want_own_areas(out: Dictionary) -> void:
 	for key in ModFiles.own_areas():
-		var settings: Dictionary = _read(ModFiles.area_file(key)).get("new_area", {})
+		var changes := _read(ModFiles.area_file(key))
+		var settings: Dictionary = changes.get("new_area", {})
+		_want_pieces(changes, out)
 		if settings.get("map_file", "") != "":
 			out["%s/%s/%s" % [ModFiles.AREAS, key, MAP_FILES[0]]] = {"source": settings.map_file, "read": MapFile.of}
 		if settings.get("title_file", "") != "":

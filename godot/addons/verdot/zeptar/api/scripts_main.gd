@@ -98,7 +98,9 @@ func event(what: int, a := 0, b := 0, c := 0) -> Variant:
 	var answer: Variant = null
 	match what:
 		FRAME: _frame(a / 60.0)
-		LOADED: _tell(_lasting(), "on_loaded", [])
+		LOADED:
+			host.call("player_moves_as_before")
+			_tell(_lasting(), "on_loaded", [])
 		AREA_ENTERED:
 			_area = a
 			_tell(_lasting(), "on_area_entered", [a])

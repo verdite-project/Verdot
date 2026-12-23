@@ -350,6 +350,7 @@ func _loaded() -> void:
 	_waits.clear()
 	_forget_talks()
 	host.call("clear_texts")
+	host.call("player_moves_as_before")
 	_tell(_behaviours, "on_loaded", [])
 
 

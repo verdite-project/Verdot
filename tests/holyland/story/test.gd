@@ -20,6 +20,7 @@ var _sees := false
 var _at := Vector3.ZERO
 var _checked := 0
 var _failed := 0
+var _on_ground := [true] # what the player is, asked again and again; the last stays
 
 
 func _initialize() -> void:
@@ -81,6 +82,8 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"warp", "enter":
 			_did.append("%s %s %s" % [name, a, b])
 			return true
+		"player_heading": return 90000
+		"player_on_ground": return _on_ground.pop_front() if _on_ground.size() > 1 else _on_ground[0]
 		_: _did.append(" ".join([name, a, b, c].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
 	return null
 
@@ -153,7 +156,7 @@ func _steps() -> void:
 		{"do": "map_flag", "flag": 5, "map": 2}, {"do": "map_flag", "flag": 6}, {"do": "sound", "sound": 9}, {"do": "sound", "sound": 9, "bank": "menu"},
 		{"do": "play", "file": "a.ogg"}, {"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
 		{"do": "run_script", "script": 31}, {"do": "face_player"}, {"do": "face_player", "creature": "kind 107"}, {"do": "walk", "seconds": 0.05}.merged(here), {"do": "hurt", "by": 5},
-		{"do": "kill"}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
+		{"do": "kill"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
 		{"do": "warp", "map": 0, "heading": 90}.merged(here), {"do": "mark", "name": "end"}]}]})
 	var used := HolylandTalk.new()
 	used.enemy = HolylandEnemy.new(7)
@@ -168,7 +171,7 @@ func _steps() -> void:
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4! 4.0", "player_gain_experience 5", "teach_magic 12", "launch_magic tale/frost", "play_sound common 9 100", "play_sound menu 9 100",
 			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
-			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
+			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_set_mp 0", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted[i] if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
@@ -183,13 +186,14 @@ func _conditions() -> void:
 		"in_map": [{"map": 0}, {"map": 1}], "open": [{"object": 9}, {"object": 10}], "alive": [{"creature": 48}, {"creature": "kind 107"}],
 		"level": [{"at_least": 4}, {"at_least": 5}], "attribute": [{"attribute": "strength", "at_least": 14}, {"attribute": "strength", "at_least": 15}],
 		"has": [{"item": "herb"}, {"item": "herb", "count": 2}], "setting": [{"setting": "s", "value": 2}, {"setting": "s"}],
-		"hp_below": [{"percent": 31}, {"percent": 30}], "chance": [{"percent": 100}, {"percent": 0}],
+		"hp_below": [{"percent": 31}, {"percent": 30}], "on_ground": [{}, {}], "has_mp": [{"at_least": 0}, {"at_least": 1}], "chance": [{"percent": 100}, {"percent": 0}],
 		"marked": [{"name": "tried"}, {"name": "tried", "at_least": 2}], "quest": [{"quest": "q", "stage": "a"}, {"quest": "q", "stage": "b"}]}
 	_check("every condition is tried", tried.has_all(Words.CONDITIONS.keys()))
 	var steps := [{"do": "mark", "name": "tried"}, {"do": "quest", "quest": "q", "stage": "a"}]
 	for word: String in tried:
 		for i in 2:
 			steps.append({"do": "if", "if": [{"is": word}.merged(tried[word][i])], "then": [{"do": "mark", "name": "%s %d" % [word, i]}]})
+	_on_ground = [true, false]
 	var teller: StoryTeller = await _begun({"events": [{"when": "game_begun", "do": steps}],
 			"quests": {"q": {"title": "Q", "stages": [{"stage": "a", "text": "A"}, {"stage": "b", "text": "B"}]}}})
 	var marks: Dictionary = teller.save.story.marks

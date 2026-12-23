@@ -18,6 +18,7 @@ var _noticed := false
 var _at := Vector3.ZERO           # where the creature is
 var _checked := 0
 var _failed := 0
+var _on_ground := [true] # what the player is, asked again and again; the last stays
 
 
 signal _answered(choice: int)
@@ -89,6 +90,8 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"player_get": return {"hp": 30, "max_hp": 100, "mp": 5, "max_mp": 50}.get(a, 0)
 		"player_equipment": return 400 if a == ZeptarPlayer.Slot.RIGHT_HAND else -1
 		"player_attribute": return 12
+		"player_heading": return 1024
+		"player_on_ground": return _on_ground.pop_front() if _on_ground.size() > 1 else _on_ground[0]
 		"setting": return 2
 		_: _did.append(" ".join([name, a, b, c, d].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
 	return null
@@ -167,7 +170,7 @@ func _steps() -> void:
 		{"do": "give", "item": "not_there"}, {"do": "flag", "flag": 3}, {"do": "warp", "area": "yard"}, {"do": "warp", "area": 5, "heading": 1024}.merged(here),
 		{"do": "sound", "sound": 9}, {"do": "wait", "seconds": 2}, {"do": "open"}, {"do": "open", "object": "gate"}, {"do": "remove", "object": 4}, {"do": "spawn", "creature": "smith"},
 		{"do": "face_player"}, {"do": "walk", "seconds": 0.2}.merged(here), {"do": "hurt", "by": 5}, {"do": "kill", "creature": "man"},
-		{"do": "kill", "creature": "nobody"}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10, "mp": 500}, {"do": "raise", "attribute": "speed", "by": 2},
+		{"do": "kill", "creature": "nobody"}, {"do": "spend_mp", "by": 3}, {"do": "pace", "percent": 150}, {"do": "push", "ahead": 6, "up": 4.5}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10, "mp": 500}, {"do": "raise", "attribute": "speed", "by": 2},
 		{"do": "raise", "attribute": "beauty"}, {"do": "mark", "name": "end"}]
 	var teller := _teller({"events": [{"when": "creature_used", "creature": "smith", "do": [{"do": "add", "name": "n", "by": 4}] + steps}]})
 	var talk := ZeptarTalk.new()
@@ -182,16 +185,16 @@ func _steps() -> void:
 	var wanted := ["notice 4!", "show_text tale count 4 500", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
 			"object_open 69641", "object_remove 69636", "spawn tale/smith", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
 			"creature_act 7 3", "wait 0.1", "creature_turn 7 1838 false", "creature_roam 7", "creature_act 7 3", "wait 0.1", "creature_hurt 7 5", "creature_hurt 7 32767",
-			"player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2"]
+			"player_set mp 2", "player_set_pace 150", "player_push (-6.0, 4.5, 0.0)", "player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted.get(i) if i < wanted.size() else "", _did[i] if i < _did.size() else ""],
 				i < wanted.size() and i < _did.size() and wanted[i] == _did[i])
 
-	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "quest", "setting", "attribute", "hp_below", "chance"]
+	var held := ["marked", "has", "wears", "flag", "in_area", "alive", "quest", "setting", "attribute", "hp_below", "has_mp", "on_ground", "chance"]
 	var yes := [{"name": "m"}, {"item": "blade"}, {"item": 400}, {"flag": 3}, {"area": "hall"}, {"creature": 48}, {"quest": "q"}, {"setting": "s", "value": 2},
-			{"attribute": "soul", "at_least": 12}, {"percent": 31}, {"percent": 100}]
+			{"attribute": "soul", "at_least": 12}, {"percent": 31}, {"at_least": 5}, {}, {"percent": 100}]
 	var no := [{"name": "m", "at_least": 2}, {"item": "blade", "count": 2}, {"item": 401}, {"flag": 4}, {"area": 18}, {"creature": 47}, {"quest": "p"}, {"setting": "s"},
-			{"attribute": "soul", "at_least": 13}, {"percent": 30}, {"percent": 0}]
+			{"attribute": "soul", "at_least": 13}, {"percent": 30}, {"at_least": 6}, {}, {"percent": 0}]
 	_check("every condition is tried", held == Words.CONDITIONS.keys())
 	var tests := [{"do": "mark", "name": "m"}, {"do": "quest", "quest": "q", "stage": "a"}]
 	for i in held.size():
@@ -199,11 +202,12 @@ func _steps() -> void:
 			var one: Dictionary = {"is": held[i]}.merged(given[0][i])
 			tests.append({"do": "if", "if": [one], "then": [{"do": "add", "name": given[1]}], "else": [{"do": "add", "name": "not_" + given[1]}]})
 			tests.append({"do": "if", "if": [one.merged({"not": true})], "then": [{"do": "add", "name": "turned_" + given[1]}]})
+	_on_ground = [true, true, false]
 	teller = _teller({"events": [{"when": "game_begun", "do": tests}], "quests": {"q": {"title": "Q", "stages": [{"stage": "a", "text": "A"}]}}})
 	teller.on_loaded()
 	teller.on_frame(0.1)
 	await _frames()
-	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 11, "not_no": 11, "turned_no": 11})
+	_check("conditions: %s" % teller.save.story.marks, teller.save.story.marks == {"m": 1, "yes": 13, "not_no": 13, "turned_no": 13})
 
 	teller = _teller({"events": [{"when": "game_begun", "do": [{"do": "run", "steps": "round"}, {"do": "mark", "name": "after"}]}],
 			"steps": {"round": [{"do": "add", "name": "n"}, {"do": "run", "steps": "round"}]}})

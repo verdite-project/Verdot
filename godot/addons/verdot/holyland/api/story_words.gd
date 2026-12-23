@@ -40,6 +40,9 @@ const STEPS := {
 	"raise": {"attribute": [ATTRIBUTE, REQUIRED], "by": [NUMBER, 1]},
 	"heal": {"hp": [NUMBER, 0], "mp": [NUMBER, 0]},
 	"hurt_player": {"by": [NUMBER, REQUIRED]},
+	"spend_mp": {"by": [NUMBER, REQUIRED]},
+	"pace": {"percent": [NUMBER, 100]},
+	"push": {"ahead": [REAL, 0.0], "up": [REAL, 0.0]},
 	"mark": {"name": [NAME, REQUIRED], "to": [NUMBER, 1]},
 	"add": {"name": [NAME, REQUIRED], "by": [NUMBER, 1]},
 	"flag": {"flag": [NUMBER, REQUIRED], "to": [NUMBER, 1]},
@@ -79,6 +82,8 @@ const CONDITIONS := {
 	"level": {"at_least": [NUMBER, REQUIRED]},
 	"attribute": {"attribute": [ATTRIBUTE, REQUIRED], "at_least": [NUMBER, REQUIRED]},
 	"hp_below": {"percent": [NUMBER, REQUIRED]},
+	"has_mp": {"at_least": [NUMBER, REQUIRED]},
+	"on_ground": {},
 	"chance": {"percent": [NUMBER, REQUIRED]},
 }
 

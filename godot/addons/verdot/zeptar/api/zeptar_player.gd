@@ -40,6 +40,16 @@ var position: Vector3:
 var heading: float:
 	get:
 		return GameLink.degrees_of(GameLink.number("player_heading"), false)
+## How fast the player walks: 1 as the game has it, up to 4. It is not in a save: set it in on_loaded.
+var pace: float:
+	get:
+		return GameLink.number("player_pace") / 100.0
+	set(to):
+		GameLink.ask("player_set_pace", [roundi(clampf(to, 0.0, 4.0) * 100.0)])
+## Whether they stand on something: not in the air, nor in water
+var on_ground: bool:
+	get:
+		return GameLink.yes("player_on_ground")
 ## The magic in the right and in the left hand, -1 none
 var right_magic: int:
 	get:
@@ -47,6 +57,16 @@ var right_magic: int:
 var left_magic: int:
 	get:
 		return GameLink.number("magic_in_hand", [1])
+
+## Pushes the player, at so many metres a second (Y up; 30 at most each way), in place of what is left of the last push. On the ground it
+## soon wears off, in the air it does not; up is a leap. Walls, floors and roofs stop them as ever.
+func push(speed: Vector3) -> void:
+	GameLink.ask("player_push", [speed])
+
+
+## The way the player looks, along the ground
+func forward() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(heading))
 
 
 func heal(amount: int) -> void:

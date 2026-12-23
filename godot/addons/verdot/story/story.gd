@@ -330,6 +330,18 @@ func _do_heal(step: Dictionary, _about: About) -> void:
 	player.restore_mp(step.mp)
 
 
+func _do_spend_mp(step: Dictionary, _about: About) -> void:
+	player.mp = maxi(player.mp - step.by, 0)
+
+
+func _do_pace(step: Dictionary, _about: About) -> void:
+	player.pace = step.percent / 100.0
+
+
+func _do_push(step: Dictionary, _about: About) -> void:
+	player.push(player.forward() * step.ahead + Vector3.UP * step.up)
+
+
 func _do_if(step: Dictionary, _about: About) -> Array:
 	return step.then if _all_hold(step["if"]) else step["else"]
 
@@ -524,6 +536,14 @@ func _is_setting(one: Dictionary) -> bool:
 
 func _is_hp_below(one: Dictionary) -> bool:
 	return player.hp * 100 < player.max_hp * one.percent
+
+
+func _is_has_mp(one: Dictionary) -> bool:
+	return player.mp >= one.at_least
+
+
+func _is_on_ground(_one: Dictionary) -> bool:
+	return player.on_ground
 
 
 func _is_chance(one: Dictionary) -> bool:

@@ -41,6 +41,9 @@ const STEPS := {
 	"hurt": {"creature": [CREATURE, ""], "by": [NUMBER, REQUIRED]},
 	"kill": {"creature": [CREATURE, ""]},
 	"hurt_player": {"by": [NUMBER, REQUIRED]},
+	"spend_mp": {"by": [NUMBER, REQUIRED]},
+	"pace": {"percent": [NUMBER, 100]},
+	"push": {"ahead": [REAL, 0.0], "up": [REAL, 0.0]},
 	"heal": {"hp": [NUMBER, 0], "mp": [NUMBER, 0]},
 	"raise": {"attribute": [ATTRIBUTE, REQUIRED], "by": [NUMBER, 1]},
 	"shop": {"shop": [NAME, REQUIRED]},
@@ -61,6 +64,8 @@ const CONDITIONS := {
 	"setting": {"setting": [NAME, REQUIRED], "value": [NUMBER, 1]},
 	"attribute": {"attribute": [ATTRIBUTE, REQUIRED], "at_least": [NUMBER, REQUIRED]},
 	"hp_below": {"percent": [NUMBER, REQUIRED]},
+	"has_mp": {"at_least": [NUMBER, REQUIRED]},
+	"on_ground": {},
 	"chance": {"percent": [NUMBER, REQUIRED]},
 }
 

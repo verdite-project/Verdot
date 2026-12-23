@@ -43,6 +43,12 @@ func on_enemy_killed(_enemy: HolylandEnemy) -> void:
 	pass
 
 
+## Each game frame, one of a kind that thinks is free to act: give it an order (walk_to, attack...), as its own on_think does, which is
+## asked first
+func on_enemy_thinking(_enemy: HolylandEnemy) -> void:
+	pass
+
+
 ## The player uses an enemy or one of the game's people. talk.game_talks = false keeps the game from giving them its words.
 func on_enemy_used(_talk: HolylandTalk) -> void:
 	pass

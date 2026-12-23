@@ -1,0 +1,36 @@
+## What the stories of all games' mods have in common: the kinds a field of a story.json can be. Each game's api/story_words.gd extends
+## this with the events, steps, conditions, people and shops there are, which its game and Verdot's Inspector go by.
+##
+## A field is [what it is, what it is when left out]; REQUIRED: it may not be. A game may have kinds of its own, which are one of the
+## words its ONE_OF says.
+extends RefCounted
+
+const REQUIRED := "\n"
+
+# What a field is
+const TEXT := "text"           # a line
+const WORDS := "words"         # several lines
+const NAME := "name"           # what the story calls a mark, a list of steps, a shop, a text on the screen
+const NUMBER := "number"
+const REAL := "real"
+const YES := "yes"             # true or false
+const ITEM := "item"           # a number, or the name of a mod's
+const AREA := "area"
+const MAP := "map"             # a number
+const CREATURE := "creature"   # its number in the area, or the name of a mod's, or of a mod's kind
+const OBJECT := "object"
+const MAGIC := "magic"
+const PLACES := "places"       # a list of them
+const DOES := "does"
+const FIGHTS := "fights"
+const PLACE := "place"         # [x, y, z] in the game's units, as in the mod's other files
+const HEADING := "heading"     # in the game's units too
+const ATTRIBUTE := "attribute" # by name, "strength"
+const STEPS_LIST := "steps"
+const CONDITIONS_LIST := "conditions"
+const CHOICES_LIST := "choices"
+const GOODS_LIST := "goods"
+
+const CHOICE := {"text": [TEXT, REQUIRED], "if": [CONDITIONS_LIST, []], "do": [STEPS_LIST, []]}
+## stock: how many there are in the whole game; -1: no end of them
+const GOODS := {"item": [ITEM, REQUIRED], "price": [NUMBER, REQUIRED], "stock": [NUMBER, -1], "if": [CONDITIONS_LIST, []]}

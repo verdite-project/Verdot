@@ -2,7 +2,8 @@
 ## condition against a stand-in for the game that notes what it is asked.
 extends SceneTree
 
-const StoryFile := preload("res://addons/verdot/zeptar/api/story_file.gd")
+const Story := preload("res://addons/verdot/zeptar/api/story.gd")
+const StoryFile := preload("res://addons/verdot/story/story_file.gd")
 const StoryTeller := preload("res://addons/verdot/zeptar/api/story_teller.gd")
 const Words := preload("res://addons/verdot/zeptar/api/story_words.gd")
 
@@ -92,7 +93,7 @@ func _teller(story: Dictionary, save := {}) -> StoryTeller:
 	teller.player = ZeptarPlayer.new()
 	teller.save = save
 	teller.mod_id = "tale"
-	var file := StoryFile.of(JSON.stringify(story.merged({"format": 1})))
+	var file := StoryFile.of(JSON.stringify(story.merged({"format": 1})), Words)
 	_check("no problems%s" % ["" if file.problems.is_empty() else ": " + "; ".join(file.problems)], file.problems.is_empty())
 	teller.set_file(file)
 	_did.clear()
@@ -112,10 +113,16 @@ func _check(what: String, ok: bool) -> void:
 		print("FAIL %s" % what)
 
 
+# (a script says only what it defines itself)
+static func _has(script: Script, method: String) -> bool:
+	return script != null and (script.get_script_method_list().any(func(one: Dictionary) -> bool: return one.name == method)
+			or _has(script.get_base_script(), method))
+
+
 # ---- The reader ----
 
 func _reader() -> void:
-	var said := func(text: String) -> String: return "; ".join(StoryFile.of(text).problems)
+	var said := func(text: String) -> String: return "; ".join(StoryFile.of(text, Words).problems)
 	_check("not JSON", "line 2" in said.call("{\n,}"))
 	_check("no format", "format" in said.call("{}"))
 	_check("a list", "format" in said.call("[]"))
@@ -126,7 +133,7 @@ func _reader() -> void:
 			{"when": "came_near", "position": [1, 2]},
 			{"when": "area_entered", "do": 3, "if": [{"is": "happy"}]}],
 			"steps": [], "shops": {"a": {"sells": [{"item": 3}]}, "b": 4}}
-	var file := StoryFile.of(JSON.stringify(bad))
+	var file := StoryFile.of(JSON.stringify(bad), Words)
 	_check("what is wrong is said: %s" % "\n".join(file.problems), file.problems.size() == 16)
 	_check("events keep their places", file.events.size() == 4 and file.events[0].is_empty() and file.events[2].is_empty())
 	_check("the good steps are left", file.events[1].do.map(func(step: Dictionary) -> String: return step.do) == ["notice", "run", "shop"])
@@ -138,7 +145,7 @@ func _reader() -> void:
 	for table: Dictionary in [Words.STEPS, Words.CONDITIONS]:
 		var prefix := "_do_" if table == Words.STEPS else "_is_"
 		for word: String in table:
-			_check("%s%s is there" % [prefix, word], word == "stop" or StoryTeller.new().has_method(prefix + word))
+			_check("%s%s is there" % [prefix, word], word == "stop" or _has(Story, prefix + word))
 			for field: String in table[word]:
 				_check("%s.%s has a kind and a default" % [word, field], table[word][field].size() == 2)
 
@@ -331,4 +338,4 @@ func _people() -> void:
 	_check("another is as the game has it", _did.is_empty())
 	acts.call({"if": [{"is": "marked", "name": "x"}]}, [{"creature": "man", "does": "walk", "path": [[90000, 0, 0]]}])
 	_check("the first whose conditions hold counts: %s" % _did, did.call() == "creature_act 7 3")
-	_check("what one does is said wrong", "does" in StoryFile.of('{"format": 1, "people": [{"creature": 1, "does": "sing"}]}').problems[0])
+	_check("what one does is said wrong", "does" in StoryFile.of('{"format": 1, "people": [{"creature": 1, "does": "sing"}]}', Words).problems[0])

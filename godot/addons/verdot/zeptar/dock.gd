@@ -16,7 +16,8 @@ const ModOptions := preload("mod_options.gd")
 const MapPiece := preload("map_piece.gd")
 const Record := preload("record.gd")
 const SharedKinds := preload("shared_kinds.gd")
-const StoryFileEditing := preload("story/story_file_editing.gd")
+const StoryFileEditing := preload("../story/editing/story_file_editing.gd")
+const StoryKit := preload("story/kit.gd")
 const Space := preload("space.gd")
 const STORY_SAVED_EVERY_S := 1.0
 const SCENES := "res://maps" # (git-ignored: where everything stands is the game's data)
@@ -29,7 +30,7 @@ var game := Game.new()
 ## The mod's settings and keys, in the Mod tab
 var options := ModOptions.new()
 
-var story := StoryFileEditing.new()
+var story := StoryFileEditing.new(StoryKit.new())
 
 var _areas := ItemList.new()
 var _filter := LineEdit.new()

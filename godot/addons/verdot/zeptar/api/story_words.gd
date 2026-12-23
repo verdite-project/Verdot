@@ -1,34 +1,9 @@
 ## What a mod's story.json may say (Zeptar's docs/MODS.md "A story without code"): the events, steps, conditions and shops there
 ## are, each with its fields. The game reads the file by these tables, and Verdot's Inspector shows them. A new step is a line
-## here and a function `_do_<its name>` in story_teller.gd; a condition is a line and an `_is_<its name>`.
+## here and a function `_do_<its name>` in story.gd; a condition is a line and an `_is_<its name>`.
 ##
-## A field is [what it is, what it is when left out]; REQUIRED: it may not be.
-extends RefCounted
-
-const REQUIRED := "\n"
-
-# What a field is
-const TEXT := "text"           # a line
-const WORDS := "words"         # several lines
-const NAME := "name"           # what the story calls a mark, a list of steps, a shop, a text on the screen
-const NUMBER := "number"
-const REAL := "real"
-const YES := "yes"             # true or false
-const ITEM := "item"           # a number, or the name of a mod's
-const AREA := "area"
-const CREATURE := "creature"   # its number in the area, or the name of a mod's, or of a mod's kind
-const OBJECT := "object"
-const MAGIC := "magic"
-const PLACES := "places"       # a list of them
-const DOES := "does"           # one of DEEDS
-const FIGHTS := "fights"       # one of FIGHTING
-const PLACE := "place"         # [x, y, z] in the game's units, as in the mod's other files
-const HEADING := "heading"     # 4096 to a turn, as there
-const ATTRIBUTE := "attribute" # by name, "strength"
-const STEPS_LIST := "steps"
-const CONDITIONS_LIST := "conditions"
-const CHOICES_LIST := "choices"
-const GOODS_LIST := "goods"
+## The kinds of fields: ../../story/story_words.gd.
+extends "../../story/story_words.gd"
 
 ## "when" of an event. `one`: only the first whose conditions hold happens, so what someone says later stands under what they say first.
 const EVENTS := {
@@ -90,10 +65,9 @@ const CONDITIONS := {
 
 const DEEDS: Array[String] = ["stand", "walk", "wander", "follow"]
 const FIGHTING: Array[String] = ["never", "when_hurt", "when_near"]
+## The kinds of fields that are one of some words
+const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING}
 ## Of the entries for one creature the first whose conditions hold says what it does; with none it is as the game has it.
-const PERSON := {"creature": [CREATURE, REQUIRED], "if": [CONDITIONS_LIST, []], "does": [DOES, "stand"], "path": [PLACES, []], "reach": [NUMBER, 4000],
+const PERSON := {"creature": [CREATURE, REQUIRED], "area": [AREA, ""], "if": [CONDITIONS_LIST, []], "does": [DOES, "stand"], "path": [PLACES, []], "reach": [NUMBER, 4000],
 		"fights": [FIGHTS, "never"], "safe": [YES, false]}
-const CHOICE := {"text": [TEXT, REQUIRED], "if": [CONDITIONS_LIST, []], "do": [STEPS_LIST, []]}
 const SHOP := {"title": [TEXT, "Shop"], "text": [WORDS, ""], "pays_with": [ITEM, 266], "sells": [GOODS_LIST, []], "buys": [GOODS_LIST, []]}
-## stock: how many there are in the whole game; -1: no end of them
-const GOODS := {"item": [ITEM, REQUIRED], "price": [NUMBER, REQUIRED], "stock": [NUMBER, -1], "if": [CONDITIONS_LIST, []]}

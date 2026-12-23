@@ -3,6 +3,9 @@
 ## Not for mods: nothing here is called from their scripts but wait().
 extends SceneTree
 
+const StoryFile := preload("../../story/story_file.gd")
+const StoryTeller := preload("story_teller.gd")
+
 const ERRORS_OFF := 5 # (PORT_VERDOT_ERRORS_OFF)
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log (PORT_VERDOT_SLOW_MS)
 
@@ -138,6 +141,7 @@ func event(what: int, a := 0, b := 0, c := 0, d := 0) -> Variant:
 		14:
 			if _creatures.has(a):
 				_tell([_creatures[a]], "on_think", [])
+			_tell(_mod_behaviours(), "on_enemy_thinking", [HolylandEnemy.new(a)])
 		15: answer = _enemy_hurting(a, b, c != 0, d)
 		16: answer = _player_hurting(a, b)
 		17: answer = _magic_casting(a, b)
@@ -254,6 +258,7 @@ func _make_behaviours() -> void:
 			var made := _made(_mods[id], id, HolylandModBehavior)
 			if made != null:
 				_behaviours.append(made)
+		_add_story(id)
 	for number: int in _item_scripts:
 		var made := _made(_item_scripts[number][2], _item_scripts[number][1], HolylandItemBehavior) as HolylandItemBehavior
 		if made != null:
@@ -280,11 +285,29 @@ func _made(path: String, mod: String, kind: Variant) -> HolylandBehavior:
 	if not is_instance_of(made, kind):
 		host.call("log", "%s: %s is not a %s: it does nothing" % [mod, path, kind.get_global_name()])
 		return null
-	made.game = _game
-	made.player = _player
-	made.save = _saves[mod]
-	made.mod_id = mod
+	_give(made, mod)
 	return made
+
+
+func _give(behaviour: HolylandBehavior, mod: String) -> void:
+	behaviour.game = _game
+	behaviour.player = _player
+	behaviour.save = _saves[mod]
+	behaviour.mod_id = mod
+
+
+# The mod's story.json, told by a behaviour like a script's
+func _add_story(mod: String) -> void:
+	var path := "res://mods/%s/story.json" % mod
+	if not FileAccess.file_exists(path):
+		return
+	var file := StoryFile.of(FileAccess.get_file_as_string(path), StoryTeller.Words)
+	for problem: String in file.problems:
+		host.call("log", "%s: story.json: %s" % [mod, problem])
+	var teller := StoryTeller.new()
+	_give(teller, mod)
+	teller.set_file(file)
+	_behaviours.append(teller)
 
 
 func _scripts_in_use() -> PackedStringArray:

@@ -48,6 +48,11 @@ func take(item: Variant, count := 1) -> bool:
 	return GameLink.yes("take", [item_name(item), count])
 
 
+## How many of an item the player can carry: 1 of a weapon or what is worn, 99 of others, 0 when there is no such item
+func most_of(item: Variant) -> int:
+	return GameLink.number("item_most", [item_name(item)])
+
+
 ## What the menus call an item
 func item_title(item: Variant) -> String:
 	return GameLink.text("item_title", [item_name(item)])

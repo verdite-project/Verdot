@@ -53,6 +53,10 @@ func hurt(amount: int) -> void:
 var busy: bool:
 	get:
 		return GameLink.ask("enemy_busy", [handle]) == true
+## Its kind thinks: it does the orders below. Those of others are errors in the log.
+var takes_orders: bool:
+	get:
+		return GameLink.yes("enemy_takes_orders", [handle])
 ## How far the player is, in metres, along the ground
 var player_distance: float:
 	get:

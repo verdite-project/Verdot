@@ -1,8 +1,8 @@
-## A mod's story.json, read and checked by story_words.gd's tables: every field is there afterwards, and is what the table says.
-## What is wrong is left out and said.
+## A mod's story.json, read and checked by the tables of a game's api/story_words.gd: every field is there afterwards, and is what
+## the table says. What is wrong is left out and said.
 extends RefCounted
 
-const Words := preload("story_words.gd")
+const Kinds := preload("story_words.gd")
 const DEEPEST := 32 # steps within steps
 
 var events: Array[Dictionary] = []
@@ -11,11 +11,13 @@ var shops := {} ## name -> shop
 var people: Array = []
 var problems := PackedStringArray()
 
+var _words: GDScript # the game's
 var _depth := 0
 
 
-static func of(text: String) -> RefCounted:
+static func of(text: String, words: GDScript) -> RefCounted:
 	var file := new()
+	file._words = words
 	file._read(text)
 	return file
 
@@ -38,10 +40,10 @@ func _read(text: String) -> void:
 	for name: String in _dictionary(all.get("steps", {}), "steps"):
 		lists[name] = _steps(all.steps[name], "steps.%s" % name)
 	for name: String in _dictionary(all.get("shops", {}), "shops"):
-		shops[name] = _fields(all.shops[name], Words.SHOP, "shops.%s" % name)
+		shops[name] = _fields(all.shops[name], _words.SHOP, "shops.%s" % name)
 		if shops[name].is_empty():
 			shops.erase(name)
-	people = _records(all.get("people", []), Words.PERSON, "people")
+	people = _records(all.get("people", []), _words.PERSON, "people")
 	for i in events.size():
 		_check_names(events[i].get("do", []), "events[%d]" % i)
 	for name: String in lists:
@@ -49,10 +51,10 @@ func _read(text: String) -> void:
 
 
 func _event(given: Variant, where: String) -> Dictionary:
-	if not given is Dictionary or not Words.EVENTS.has(given.get("when")):
-		problems.append("%s: \"when\" must be one of %s" % [where, ", ".join(Words.EVENTS.keys())])
+	if not given is Dictionary or not _words.EVENTS.has(given.get("when")):
+		problems.append("%s: \"when\" must be one of %s" % [where, ", ".join(_words.EVENTS.keys())])
 		return {}
-	var out := _fields(given, Words.EVENTS[given.when].fields.merged(Words.EVERY_EVENT), where, ["when", "id"])
+	var out := _fields(given, _words.EVENTS[given.when].fields.merged(_words.EVERY_EVENT), where, ["when", "id"])
 	if not out.is_empty():
 		out.when = given.when
 		out.id = str(given.get("id", ""))
@@ -60,11 +62,11 @@ func _event(given: Variant, where: String) -> Dictionary:
 
 
 func _steps(given: Variant, where: String) -> Array:
-	return _chosen(given, "do", Words.STEPS, where, [])
+	return _chosen(given, "do", _words.STEPS, where, [])
 
 
 func _conditions(given: Variant, where: String) -> Array:
-	return _chosen(given, "is", Words.CONDITIONS, where, ["not"])
+	return _chosen(given, "is", _words.CONDITIONS, where, ["not"])
 
 
 # A list of steps or conditions: each says by `key` which of `table` it is
@@ -104,7 +106,7 @@ func _fields(given: Variant, table: Dictionary, where: String, others: Array = [
 			problems.append("%s: \"%s\" is not known" % [where, key])
 	var out := {}
 	for key: String in table:
-		var needed: bool = table[key][1] is String and table[key][1] == Words.REQUIRED
+		var needed: bool = table[key][1] is String and table[key][1] == Kinds.REQUIRED
 		if not given.has(key) and needed:
 			problems.append("%s: \"%s\" is missing" % [where, key])
 			return {}
@@ -118,39 +120,39 @@ func _fields(given: Variant, table: Dictionary, where: String, others: Array = [
 # What a field holds, null (and said) when it is not what it should be
 func _value(given: Variant, what: String, where: String) -> Variant:
 	match what:
-		Words.STEPS_LIST:
+		Kinds.STEPS_LIST:
 			return _steps(given, where)
-		Words.CONDITIONS_LIST:
+		Kinds.CONDITIONS_LIST:
 			return _conditions(given, where)
-		Words.CHOICES_LIST:
-			return _records(given, Words.CHOICE, where)
-		Words.GOODS_LIST:
-			return _records(given, Words.GOODS, where)
+		Kinds.CHOICES_LIST:
+			return _records(given, Kinds.CHOICE, where)
+		Kinds.GOODS_LIST:
+			return _records(given, Kinds.GOODS, where)
 	var good: Variant = _simple(given, what)
 	if good == null:
 		problems.append("%s: it should be: %s" % [where, what])
 	return good
 
 
-static func _simple(given: Variant, what: String) -> Variant:
+func _simple(given: Variant, what: String) -> Variant:
+	if _words.ONE_OF.has(what):
+		return given if given in _words.ONE_OF[what] else null
 	var is_number := (given is float or given is int) and is_finite(given)
 	match what:
-		Words.TEXT, Words.WORDS, Words.NAME, Words.ATTRIBUTE:
+		Kinds.TEXT, Kinds.WORDS, Kinds.NAME, Kinds.ATTRIBUTE:
 			return given if given is String else null
-		Words.NUMBER, Words.HEADING:
+		Kinds.NUMBER:
 			return int(given) if is_number and absf(given) <= 1.0e9 else null
-		Words.REAL:
+		Kinds.REAL, Kinds.HEADING:
 			return float(given) if is_number else null
-		Words.YES:
+		Kinds.MAP:
+			return int(given) if is_number and given >= 0 and given <= 1.0e6 else null
+		Kinds.YES:
 			return given if given is bool else null
-		Words.PLACE:
+		Kinds.PLACE:
 			return given if _is_place(given) or (given is Array and given.is_empty()) else null
-		Words.PLACES:
+		Kinds.PLACES:
 			return given if given is Array and given.all(_is_place) else null
-		Words.DOES:
-			return given if given in Words.DEEDS else null
-		Words.FIGHTS:
-			return given if given in Words.FIGHTING else null
 	# a thing: its number or its name
 	if is_number:
 		return int(given) if given >= 0 and given <= 1.0e6 and given == floorf(given) else null

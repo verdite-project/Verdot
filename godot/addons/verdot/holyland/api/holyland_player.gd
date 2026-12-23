@@ -5,6 +5,8 @@ extends RefCounted
 const GameLink := preload("game_link.gd")
 
 ## Where worn things go
+const MOST_GOLD := 999999
+
 enum Slot { SHIELD, HELM, ARMOR, GAUNTLETS, BOOTS, RING, BRACELET, AMULET }
 
 var hp: int:

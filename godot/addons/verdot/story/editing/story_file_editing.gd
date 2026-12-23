@@ -2,25 +2,30 @@
 @tool
 extends RefCounted
 
-const AreaChanges := preload("../area_changes.gd")
-const ModFiles := preload("../mod_files.gd")
-const StoryFile := preload("../api/story_file.gd")
+const Kit := preload("story_kit.gd")
+const StoryFile := preload("../story_file.gd")
+const StoryWhole := preload("story_whole.gd")
 
-var _story: ZeptarStory # null: not opened yet
+var _kit: Kit
+var _story: StoryWhole # null: not opened yet
 var _written := {}      # what the file has
 var _at := 0            # when it was written
 
 
-static func path() -> String:
-	return ModFiles.folder().path_join("story.json")
+func _init(kit: Kit) -> void:
+	_kit = kit
+
+
+func path() -> String:
+	return _kit.folder().path_join("story.json")
 
 
 ## The story, read again when the file was changed outside
-func story() -> ZeptarStory:
+func story() -> StoryWhole:
 	if _story == null or _is_changed_outside():
-		_story = ZeptarStory.new()
+		_story = _kit.script_of("").new()
 		_story.resource_name = "Story"
-		_story.take(AreaChanges.read(path()))
+		_story.take(_kit.read(path()))
 		_note()
 	return _story
 
@@ -32,10 +37,10 @@ func save() -> PackedStringArray:
 	if _is_changed_outside():
 		_written = _story.to_json() # (said once)
 		return ["story.json was changed outside Verdot: press Story to see it. What you changed here since is not saved."]
-	if not AreaChanges.write(path(), _story.to_json()) or not (ModFiles.exists() or ModFiles.set_details({})):
+	if not _kit.write(path(), _story.to_json()) or not _kit.make_mod():
 		return ["%s cannot be written." % path()]
 	_note()
-	return StoryFile.of(FileAccess.get_file_as_string(path())).problems
+	return StoryFile.of(FileAccess.get_file_as_string(path()), _kit.words()).problems
 
 
 func _note() -> void:
@@ -47,5 +52,5 @@ func _is_changed_outside() -> bool:
 	return _modified() != _at
 
 
-static func _modified() -> int:
+func _modified() -> int:
 	return FileAccess.get_modified_time(path()) if FileAccess.file_exists(path()) else 0

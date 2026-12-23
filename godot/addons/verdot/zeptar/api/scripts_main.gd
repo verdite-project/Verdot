@@ -6,7 +6,7 @@ extends SceneTree
 const ERRORS_OFF := 5
 const SLOW_USEC := 2000 # a frame's scripts that take longer are said in the log
 const NO_AREA := -1
-const StoryFile := preload("story_file.gd")
+const StoryFile := preload("../../story/story_file.gd")
 const StoryTeller := preload("story_teller.gd")
 
 # (PortScriptsEvent's order, port/include/port/scripts.h)
@@ -282,12 +282,12 @@ func _add_story(mod: String) -> void:
 	var path := "res://mods/%s/story.json" % mod
 	if not FileAccess.file_exists(path):
 		return
-	var file := StoryFile.of(FileAccess.get_file_as_string(path))
+	var file := StoryFile.of(FileAccess.get_file_as_string(path), StoryTeller.Words)
 	for problem: String in file.problems:
 		host.call("log", "%s: story.json: %s" % [mod, problem])
 	var teller := StoryTeller.new()
-	teller.set_file(file)
 	_give(teller, mod)
+	teller.set_file(file)
 	_of_mod.append(teller)
 
 

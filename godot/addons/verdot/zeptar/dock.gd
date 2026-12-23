@@ -192,6 +192,9 @@ func _areas_tab() -> Control:
 	var play := _button("Play Here", play_here)
 	play.tooltip_text = "Saves the area and starts Zeptar where the view is, again if it is running"
 	_area_part.add_child(play)
+	var begin := _button("Begin Here", begin_here)
+	begin.tooltip_text = "A new game with the mod begins where the view is"
+	_area_part.add_child(begin)
 	return tab
 
 
@@ -418,20 +421,48 @@ func play_here(more: PackedStringArray = []) -> void:
 	if _invincible.button_pressed:
 		more = more + PackedStringArray(["--invincible"])
 	EditorInterface.save_scene()
-	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_transform
-	var down := area.distance_along(camera.origin, Vector3.DOWN)
-	if down == INF:
+	var floor_there := _under_view(area)
+	if floor_there == Vector3.INF:
 		say("There is no floor under the view: move it over one to play there.")
 		return
-	var eyes := camera.origin + Vector3.DOWN * down + Vector3.UP * Space.EYES
 	var where: Variant = "%s/%s" % [ModFiles.folder().get_file(), area.key] if area.key != "" else area.number
-	if game.play(where, Space.position_to_game(eyes), Space.heading_to_game(camera.basis), ModFiles.MODS, more):
+	if game.play(where, Space.position_to_game(floor_there + Vector3.UP * Space.EYES), _heading_of_view(), ModFiles.MODS, more):
 		say("Starting Zeptar in %s." % area.name)
 	else:
 		say("%s did not start." % Game.path(Game.PROGRAM))
 
 
 ## Opens the script of what is selected, made first when it has none
+## A new game begins under the view, looking its way: the mod's new_game.json says so
+func begin_here() -> void:
+	var area := current_area()
+	if area == null or area.number == AreaData.SHARED:
+		say("Open the area the game is to begin in.")
+		return
+	var floor_there := _under_view(area)
+	if floor_there == Vector3.INF:
+		say("There is no floor under the view: move it over one to begin there.")
+		return
+	var file := ModFiles.folder().path_join("new_game.json")
+	var beginning := AreaChanges.read(file)
+	beginning.merge({"format": 1, "area": area.id(), "position": Space.position_to_game(floor_there), "heading": _heading_of_view()}, true)
+	if AreaChanges.write(file, beginning) and (ModFiles.exists() or ModFiles.set_details({})):
+		say("A new game begins here, in %s. What the player has then can be written in %s." % [area.name, file])
+	else:
+		say("%s cannot be written." % file)
+
+
+# The floor under the editor's view; INF: there is none
+func _under_view(area: Area) -> Vector3:
+	var from := EditorInterface.get_editor_viewport_3d().get_camera_3d().global_position
+	var down := area.distance_along(from, Vector3.DOWN)
+	return from + Vector3.DOWN * down if down != INF else Vector3.INF
+
+
+func _heading_of_view() -> int:
+	return Space.heading_to_game(EditorInterface.get_editor_viewport_3d().get_camera_3d().global_basis)
+
+
 func edit_behaviour() -> void:
 	var area := current_area()
 	var selected := EditorInterface.get_selection().get_selected_nodes().filter(func(node: Node) -> bool:

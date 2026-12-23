@@ -479,6 +479,11 @@ func _play(dock: Dock) -> void:
 	dock.game.told.connect(func(line: String) -> void: said.append(line), CONNECT_DEFERRED)
 	var camera := EditorInterface.get_editor_viewport_3d().get_camera_3d()
 	camera.global_transform = Transform3D(Basis.from_euler(Vector3(0, 1156 * TAU / 4096, 0)), Space.position_to_godot([316720, 259000, 256900]))
+	var beginning := ModFiles.folder() + "/new_game.json"
+	AreaChanges.write(beginning, {"format": 1, "items": {"266": 5}})
+	dock.begin_here()
+	_check("a new game begins under the view, with what the mod says of it", AreaChanges.read(beginning) == {"format": 1.0, "items": {"266": 5.0},
+			"area": 17.0, "position": [316720.0, 262144.0, 256900.0], "heading": 1156.0})
 	dock.play_here(["--headless", "--no-audio", "--max-vblanks", "600"])
 	_check("the game starts", dock.game.is_running())
 	var end := Time.get_ticks_msec() + PLAY_S * 1000

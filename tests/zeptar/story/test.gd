@@ -54,7 +54,7 @@ func follow(sound: ZeptarSound) -> void:
 	_did.append("from %s %s %s" % [sound.place, sound.reach, sound.loudness])
 
 
-func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, _d: Variant = null, _e: Variant = null) -> Variant:
+func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null, _e: Variant = null) -> Variant:
 	match name:
 		"ask_page":
 			_pages.append([a, b, c.split("\n", false)])
@@ -179,7 +179,7 @@ func _steps() -> void:
 	_check("gave 2, took 1, nothing that is not there: %s" % _bag, _bag == {"tale/blade": 1})
 	_check("the flag", _flags == {3: true})
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
-	var wanted := ["notice 4!", "show_text tale count 4", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
+	var wanted := ["notice 4!", "show_text tale count 4 500", "warp tale/yard", "wait 0.5", "warp 5 (1.0, 2.0, -3.0) 1024", "wait 0.5", "play_sound 9 128", "wait 2.0",
 			"object_open 69641", "object_remove 69636", "spawn tale/smith", "creature_turn 7 0 true", "creature_turn 7 1838 false", "creature_roam 7",
 			"creature_act 7 3", "wait 0.1", "creature_turn 7 1838 false", "creature_roam 7", "creature_act 7 3", "wait 0.1", "creature_hurt 7 5", "creature_hurt 7 32767",
 			"player_hurt 4", "player_set hp 40", "player_set mp 50", "player_raise 1 2"]

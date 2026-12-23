@@ -1,5 +1,5 @@
 ## The mod's story as the Inspector shows it; its story.json is what the game reads. Each game's class has the lists `events`, `steps`,
-## `shops`, `quests` and `people`, of its own classes.
+## `shops`, `quests`, `music` and `people`, of its own classes.
 @tool
 extends Resource
 
@@ -15,9 +15,10 @@ func _kit() -> Kit:
 
 func take(given: Dictionary) -> void:
 	_others = given.duplicate(true)
-	for known: String in ["events", "steps", "shops", "quests", "people"]:
+	for known: String in ["events", "steps", "shops", "quests", "music", "people"]:
 		_others.erase(known)
 	get("events").assign(_kit().parts(given.get("events", []), "Event"))
+	get("music").assign(_kit().parts(given.get("music", []), "Music"))
 	get("people").assign(_kit().parts(given.get("people", []), "Person"))
 	get("steps").assign(_kit().parts(_listed(given.get("steps", {}), func(value: Variant) -> Dictionary: return {"steps": value}), "Steps"))
 	get("shops").assign(_kit().parts(_listed(given.get("shops", {}), _as_it_is), "Shop"))
@@ -35,8 +36,9 @@ func to_json() -> Dictionary:
 			var name: String = one.name
 			one.erase("name")
 			out.get_or_add(list, {})[name] = one
-	if not get("people").is_empty():
-		out.people = _kit().written(get("people"))
+	for list: String in ["music", "people"]:
+		if not get(list).is_empty():
+			out[list] = _kit().written(get(list))
 	return out
 
 

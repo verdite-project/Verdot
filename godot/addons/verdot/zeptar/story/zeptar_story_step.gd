@@ -9,4 +9,4 @@ func _which() -> String:
 
 
 func _kinds() -> Dictionary:
-	return Words.STEPS
+	return Words.steps_of(Words)

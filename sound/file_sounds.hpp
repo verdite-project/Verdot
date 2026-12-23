@@ -22,6 +22,20 @@ struct Loudness {
     float right = 1.0F;
 };
 
+// A place in metres, y up
+struct Place {
+    float x = 0.0F, y = 0.0F, z = 0.0F;
+};
+
+// Who hears: at a place, looking along a heading in degrees, 0 to -Z and growing to the left, as Godot has them
+struct Listener {
+    Place at;
+    float heading_degrees = 0.0F;
+};
+
+// How loud a sound at a place is to them: full near it, less and less further away, nothing from `reach_m` on
+Loudness heard_from(Place from, const Listener &listener, float reach_m, float loudness);
+
 class FileSounds {
 public:
     explicit FileSounds(int rate_hz); // of the samples `mix` adds to

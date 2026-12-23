@@ -32,8 +32,6 @@ const STEPS := {
 	"flag": {"flag": [NUMBER, REQUIRED], "on": [YES, true]},
 	"warp": {"area": [AREA, REQUIRED], "position": [PLACE, []], "heading": [HEADING, 0]},
 	"sound": {"sound": [NUMBER, REQUIRED], "volume": [NUMBER, 128]},
-	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, REQUIRED]},
-	"journal": {},
 	"wait": {"seconds": [REAL, REQUIRED]},
 	"open": {"object": [OBJECT, ""]},
 	"remove": {"object": [OBJECT, ""]},
@@ -74,3 +72,5 @@ const ONE_OF := {DOES: DEEDS, FIGHTS: FIGHTING}
 const PERSON := {"creature": [CREATURE, REQUIRED], "area": [AREA, ""], "if": [CONDITIONS_LIST, []], "does": [DOES, "stand"], "path": [PLACES, []], "reach": [NUMBER, 4000],
 		"fights": [FIGHTS, "never"], "safe": [YES, false]}
 const SHOP := {"title": [TEXT, "Shop"], "text": [WORDS, ""], "pays_with": [ITEM, 266], "sells": [GOODS_LIST, []], "buys": [GOODS_LIST, []]}
+## Where the mod's own music is heard
+const MUSIC := {"area": [AREA, ""], "file": [FILE, ""], "if": [CONDITIONS_LIST, []], "loudness": [NUMBER, 100], "fade": [REAL, 2.0]}

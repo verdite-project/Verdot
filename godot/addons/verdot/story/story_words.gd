@@ -23,6 +23,7 @@ const MAGIC := "magic"
 const PLACES := "places"       # a list of them
 const DOES := "does"
 const FIGHTS := "fights"
+const FILE := "file"           # a sound in the mod's folder, "sounds/bell.ogg"
 const PLACE := "place"         # [x, y, z] in the game's units, as in the mod's other files
 const HEADING := "heading"     # in the game's units too
 const ATTRIBUTE := "attribute" # by name, "strength"
@@ -32,6 +33,14 @@ const CHOICES_LIST := "choices"
 const GOODS_LIST := "goods"
 const STAGES_LIST := "stages"
 
+## Steps that are the same in every game. loudness: percent of what the file has.
+## play: a sound of the mod's own, from a place or everywhere. play_music: the mod's own music until another, or with no file to what "music" says
+const SHARED_STEPS := {
+	"play": {"file": [FILE, REQUIRED], "loudness": [NUMBER, 100], "position": [PLACE, []], "reach": [REAL, 0.0]},
+	"play_music": {"file": [FILE, ""], "loudness": [NUMBER, 100], "fade": [REAL, 2.0]},
+	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, REQUIRED]},
+	"journal": {},
+}
 ## What the player has to do, as the journal says it. It is begun, gone on with and ended by the step "quest", which says the stage.
 const QUEST := {"title": [TEXT, REQUIRED], "stages": [STAGES_LIST, []]}
 ## ends: with this stage the quest is over
@@ -39,3 +48,8 @@ const STAGE := {"stage": [NAME, REQUIRED], "text": [WORDS, REQUIRED], "ends": [Y
 const CHOICE := {"text": [TEXT, REQUIRED], "if": [CONDITIONS_LIST, []], "do": [STEPS_LIST, []]}
 ## stock: how many there are in the whole game; -1: no end of them
 const GOODS := {"item": [ITEM, REQUIRED], "price": [NUMBER, REQUIRED], "stock": [NUMBER, -1], "if": [CONDITIONS_LIST, []]}
+
+
+## All the steps of a game's story_words.gd
+static func steps_of(words: GDScript) -> Dictionary:
+	return words.STEPS.merged(SHARED_STEPS)

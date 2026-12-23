@@ -151,6 +151,35 @@ func play_sound(sound: int, volume := 128) -> void:
 	GameLink.ask("play_sound", [sound, volume])
 
 
+## A sound of a mod's own, an .ogg (Vorbis) or .wav by its mod and its place in it: "my-mod/sounds/bell.ogg". loudness: 1 is as the file
+## has it. The player's volume counts as for the game's sounds.
+func play_file(file: String, loudness := 1.0) -> ZeptarSound:
+	return ZeptarSound.new(GameLink.number("play_file", [file, loudness]))
+
+
+## The same heard from a place, up to `reach` metres away; `place` of what it gives may be changed to move it
+func play_file_at(place: Vector3, file: String, reach := 20.0, loudness := 1.0) -> ZeptarSound:
+	var sound := ZeptarSound.new(GameLink.number("play_file", [file, 0.0]))
+	sound.has_place = true
+	sound.place = place
+	sound.reach = reach
+	sound.loudness = loudness
+	var scripts := GameLink.scripts()
+	if scripts != null:
+		scripts.follow(sound)
+	return sound
+
+
+## Music of a mod's own over and over, "my-mod/music/hall.ogg", in place of what it had playing before; `fade`: seconds. An .ogg's comments
+## LOOPSTART and LOOPLENGTH, in samples, say what is repeated. It goes on in the menus and other areas, until stop_music or a load.
+func play_music(file: String, loudness := 1.0, fade := 2.0) -> bool:
+	return GameLink.yes("play_music_file", [file, loudness, fade])
+
+
+func stop_music(fade := 2.0) -> void:
+	GameLink.ask("stop_music", [fade])
+
+
 ## One of the game's own event flags (0 to 31), which its areas' scripts read; for a mod's own, use `save`
 func flag(number: int) -> bool:
 	return GameLink.yes("flag", [number])

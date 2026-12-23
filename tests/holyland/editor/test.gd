@@ -384,6 +384,7 @@ func _story(dock: Dock) -> void:
 	var by_hand := {"format": 1.0, "note": "mine", "events": [{"when": "map_entered", "map": 2.0, "once": true,
 			"if": [{"is": "has", "item": 6.0}], "do": [{"do": "say", "text": "Hello"}, {"do": "warp", "map": 0.0, "position": [100.0, 200.0, -300.0], "heading": 90.0},
 				{"do": "screen", "screen": "smith"}, {"do": "shop", "shop": "smithy"}]}],
+			"music": [{"map": 2.0, "if": [{"is": "marked", "name": "calm"}], "file": "music/hall.ogg", "fade": 0.5}],
 			"shops": {"smithy": {"sells": [{"item": "moon_blade", "price": 3.0}]}}, "people": [{"creature": "smith", "does": "follow"}]}
 	MapChanges.write(file, by_hand)
 	dock.edit_story()

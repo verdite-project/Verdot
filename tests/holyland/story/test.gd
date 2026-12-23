@@ -42,6 +42,10 @@ func talk(words: String, choices: String) -> int:
 	return _answers.pop_front() if not _answers.is_empty() else -1
 
 
+func follow(sound: HolylandSound) -> void:
+	_did.append("from %s %s %s" % [sound.place, sound.reach, sound.loudness])
+
+
 func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, d: Variant = null) -> Variant:
 	match name:
 		"count_of": return _bag.get(a, 0)
@@ -126,8 +130,8 @@ static func _has(script: Script, method: String) -> bool:
 
 
 func _tables() -> void:
-	for table: Dictionary in [Words.STEPS, Words.CONDITIONS]:
-		var prefix := "_do_" if table == Words.STEPS else "_is_"
+	for table: Dictionary in [Words.steps_of(Words), Words.CONDITIONS]:
+		var prefix := "_do_" if table.has("say") else "_is_"
 		for word: String in table:
 			_check("%s%s is there" % [prefix, word], word == "stop" or _has(Story, prefix + word))
 	var said: Callable = func(step: Dictionary) -> String:
@@ -147,7 +151,7 @@ func _steps() -> void:
 		{"do": "gold", "by": -20}, {"do": "gold", "by": -200}, {"do": "gold", "by": 70}, {"do": "experience", "by": 5}, {"do": "teach", "magic": 12},
 		{"do": "cast", "magic": "frost"}, {"do": "raise", "attribute": "strength", "by": 2}, {"do": "flag", "flag": 3}, {"do": "value", "value": 9, "to": 200},
 		{"do": "map_flag", "flag": 5, "map": 2}, {"do": "map_flag", "flag": 6}, {"do": "sound", "sound": 9}, {"do": "sound", "sound": 9, "bank": "menu"},
-		{"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
+		{"do": "play", "file": "a.ogg"}, {"do": "music", "music": 4}, {"do": "signal", "object": 9}, {"do": "signal", "object": 9, "on": false}, {"do": "signal", "object": 10},
 		{"do": "run_script", "script": 31}, {"do": "face_player"}, {"do": "face_player", "creature": "kind 107"}, {"do": "walk", "seconds": 0.05}.merged(here), {"do": "hurt", "by": 5},
 		{"do": "kill"}, {"do": "hurt_player", "by": 4}, {"do": "heal", "hp": 10}, {"do": "screen", "screen": "trade", "trader": 2}, {"do": "screen", "screen": "save"},
 		{"do": "warp", "map": 0, "heading": 90}.merged(here), {"do": "mark", "name": "end"}]}]})
@@ -163,7 +167,7 @@ func _steps() -> void:
 	_check("flags: %s" % _story_flags, _story_flags == {"flag 3 <null>": 1, "value 9 <null>": 200, "map 2 5": 1, "map 0 6": 1})
 	_check("marks", teller.save.story.marks == {"n": 4, "end": 1})
 	var wanted := ["notice 4! 4.0", "player_gain_experience 5", "teach_magic 12", "launch_magic tale/frost", "play_sound common 9 100", "play_sound menu 9 100",
-			"play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
+			"play_file tale/a.ogg 1.0", "stop_music 2.0", "play_music 4", "object_signal 9 1", "object_signal 9 0", "run_script 31", "enemy_order 7 turn player", "enemy_order 7 walk (1.0, 2.0, -3.0)",
 			"enemy_set_hp 7 0", "enemy_set_hp 7 0", "player_hurt 4", "player_set_hp 40", "player_set_mp 0", "open_screen trade 2", "open_screen save 0", "warp 0 (1.0, 2.0, -3.0)"]
 	for i in maxi(wanted.size(), _did.size()):
 		_check("step %d: %s, not %s" % [i, wanted[i] if i < wanted.size() else "", _did[i] if i < _did.size() else ""],

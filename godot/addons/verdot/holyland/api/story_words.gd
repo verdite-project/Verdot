@@ -48,8 +48,6 @@ const STEPS := {
 	"warp": {"map": [MAP, REQUIRED], "position": [PLACE, []], "heading": [HEADING, 0]},
 	"sound": {"sound": [NUMBER, REQUIRED], "bank": [BANK, "common"], "volume": [NUMBER, 100]},
 	"music": {"music": [NUMBER, REQUIRED]},
-	"quest": {"quest": [NAME, REQUIRED], "stage": [NAME, REQUIRED]},
-	"journal": {},
 	"wait": {"seconds": [REAL, REQUIRED]},
 	"signal": {"object": [NUMBER, ANY], "on": [YES, true]},
 	"run_script": {"script": [NUMBER, REQUIRED]},
@@ -97,3 +95,5 @@ const PERSON := {"creature": [CREATURE, REQUIRED], "map": [MAP, ANY], "if": [CON
 		"reach": [NUMBER, 400], "fights": [FIGHTS, "never"], "safe": [YES, false]}
 ## pays_with: an item in place of gold
 const SHOP := {"text": [WORDS, ""], "pays_with": [ITEM, ""], "sells": [GOODS_LIST, []], "buys": [GOODS_LIST, []]}
+## Where the mod's own music is heard
+const MUSIC := {"map": [MAP, ANY], "file": [FILE, ""], "if": [CONDITIONS_LIST, []], "loudness": [NUMBER, 100], "fade": [REAL, 2.0]}

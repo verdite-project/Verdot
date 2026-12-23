@@ -174,6 +174,22 @@ void changes() {
     check(sounds.play(wav({1}), {}, problem) > 0, "and room again when they are over");
 }
 
+void places() {
+    const auto hears = [](verdot::Place from, float heading) { return heard_from(from, {{10.0F, 0.0F, 5.0F}, heading}, 20.0F, 1.0F); };
+    const verdot::Loudness ahead = hears({10.0F, 0.0F, 4.0F}, 0.0F), to_the_right = hears({14.0F, 0.0F, 5.0F}, 0.0F), turned = hears({14.0F, 0.0F, 5.0F}, -90.0F),
+                           behind_the_left = hears({14.0F, 0.0F, 5.0F}, 180.0F), away = hears({40.0F, 0.0F, 5.0F}, 0.0F);
+    check(ahead.left == 1.0F && ahead.right == 1.0F, "near and ahead, both ears hear all of it");
+    check(to_the_right.right > 2.0F * to_the_right.left && to_the_right.right < 1.0F, "to the right, the right ear hears more");
+    check(std::abs(turned.left - turned.right) < 0.001F, "turned to it, both the same");
+    check(behind_the_left.left > 2.0F * behind_the_left.right, "turned about, it is to the left");
+    check(away.left == 0.0F && away.right == 0.0F, "out of reach");
+    verdot::FileSounds sounds(kRate);
+    std::string problem;
+    const int number = sounds.play(wav(std::vector<std::int32_t>(100, 8000)), {0.0F, 0.0F}, problem);
+    sounds.set_loudness(number, {1.0F, 1.0F});
+    check(near(left(heard(sounds, 10), 0), 8000, 10), "a sound's loudness before it is heard has no ramp");
+}
+
 void vorbis(const std::vector<std::byte> &file) {
     verdot::FileSounds sounds(kRate);
     std::string problem;
@@ -238,6 +254,7 @@ int main(int argc, char **argv) {
     another_rate();
     music();
     changes();
+    places();
     vorbis(ogg);
     broken(ogg);
     std::printf("%s\n", failures == 0 ? "ok" : "failed");

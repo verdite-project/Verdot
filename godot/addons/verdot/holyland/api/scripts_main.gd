@@ -32,6 +32,7 @@ var _kept := {} # saves of mods that are not here now, written again as they wer
 var _waits: Array[Wait] = []
 var _talks: Array[Talk] = [] # the first has the box, or gets it at the next frame
 var _talking := false # it has it
+var _placed := [] # the sounds with a place, while they are heard
 var _errors := {} # behaviour -> errors so far
 var _running: HolylandBehavior # the one being called, for the errors' logger
 var _failures: Array = [] # [where, the behaviour running then], from the logger, to be counted after the call
@@ -206,6 +207,11 @@ func reload() -> void:
 	_loaded()
 
 
+func follow(sound: HolylandSound) -> void:
+	sound.hear(_player)
+	_placed.append(sound)
+
+
 func wait(seconds: float) -> Signal:
 	var waiting := Wait.new()
 	waiting.seconds = seconds
@@ -327,6 +333,9 @@ func _scripts_in_use() -> PackedStringArray:
 
 
 func _frame(seconds: float) -> void:
+	_placed = _placed.filter(func(sound: HolylandSound) -> bool: return sound.is_heard())
+	for sound: HolylandSound in _placed:
+		sound.hear(_player)
 	for waiting in _waits.duplicate():
 		waiting.seconds -= seconds
 		if waiting.seconds <= 0.0:

@@ -147,7 +147,7 @@ func _property(field: String, what: String) -> Dictionary:
 			out.hint = PROPERTY_HINT_TYPE_STRING
 			out.hint_string = "%d/%d:%s" % [TYPE_OBJECT, PROPERTY_HINT_RESOURCE_TYPE, _kit().class_of(LISTS[what])]
 		_:
-			var names := _kit().names(what)
+			var names := _kit().offered(what)
 			if not names.is_empty():
 				out.merge({"hint": PROPERTY_HINT_ENUM_SUGGESTION, "hint_string": ",".join(names)})
 	if what == Kinds.HEADING:

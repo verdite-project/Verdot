@@ -30,6 +30,7 @@ func _initialize() -> void:
 	await _events()
 	await _shops()
 	await _quests()
+	await _music()
 	_people()
 	print("%d checks, %d failed" % [_checked, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -46,6 +47,10 @@ func wait(seconds: float) -> Signal:
 	_did.append("wait %.1f" % seconds)
 	_waited.emit.call_deferred()
 	return _waited
+
+
+func follow(sound: ZeptarSound) -> void:
+	_did.append("from %s %s %s" % [sound.place, sound.reach, sound.loudness])
 
 
 func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = null, _d: Variant = null, _e: Variant = null) -> Variant:
@@ -143,8 +148,8 @@ func _reader() -> void:
 	for i in 100:
 		deep = [{"do": "if", "if": [], "then": deep}]
 	_check("too deep", "within" in said.call(JSON.stringify({"format": 1, "steps": {"a": deep}})))
-	for table: Dictionary in [Words.STEPS, Words.CONDITIONS]:
-		var prefix := "_do_" if table == Words.STEPS else "_is_"
+	for table: Dictionary in [Words.steps_of(Words), Words.CONDITIONS]:
+		var prefix := "_do_" if table.has("say") else "_is_"
 		for word: String in table:
 			_check("%s%s is there" % [prefix, word], word == "stop" or _has(Story, prefix + word))
 			for field: String in table[word]:
@@ -312,6 +317,40 @@ func _quests() -> void:
 	_check("the journal: %s" % [_pages], _pages[0] == ["Journal", "1 to do.", PackedStringArray(["The Bell", "Rats (done)", "Close"])]
 			and _pages[1] == ["Rats", "Kill them.\n\nThey are dead.", PackedStringArray()] and _pages.size() == 3)
 	_check("  what it has come to: %s" % teller.save.story, teller.save.story.marks == {"right": 1} and _did[2] == "notice Done: Rats")
+
+
+# ---- Sounds and music ----
+
+func _music() -> void:
+	_check("a file that is no sound", "file" in StoryFile.of(JSON.stringify({"format": 1, "music": [{"file": "a.mp3"}]}), Words).problems[0])
+	var story := {"events": [
+			{"when": "key_pressed", "key": "bell", "do": [{"do": "play", "file": "a.ogg", "loudness": 50}, {"do": "play", "file": "b.wav", "position": [1000, -2000, 3000]},
+				{"do": "play", "file": "b.wav", "position": [1000, -2000, 3000], "reach": 5000}]},
+			{"when": "key_pressed", "key": "fight", "do": [{"do": "play_music", "file": "fight.ogg", "fade": 0}, {"do": "mark", "name": "won"}]},
+			{"when": "key_pressed", "key": "over", "do": [{"do": "play_music"}]}],
+			"music": [{"area": 18, "file": "no.ogg"}, {"if": [{"is": "marked", "name": "won"}], "file": "calm.ogg", "loudness": 80}, {"area": "hall", "file": "hall.ogg"}]}
+	var teller := _teller(story)
+	teller.on_key_pressed("bell")
+	await _frames()
+	_check("sounds: %s" % _did, _did == PackedStringArray(["play_file tale/a.ogg 0.5", "play_file tale/b.wav 0.0", "from (1.0, 2.0, -3.0) 20.0 1.0",
+			"play_file tale/b.wav 0.0", "from (1.0, 2.0, -3.0) 5.0 1.0"]))
+	_did.clear()
+	teller.on_loaded()
+	for key: String in ["", "", "fight", "over"]:
+		teller.on_key_pressed(key)
+		teller.on_frame(0.2)
+	_check("music: %s" % _did, _did == PackedStringArray(["play_music_file tale/hall.ogg 1.0 2.0", "play_music_file tale/fight.ogg 1.0 0.0", "play_music_file tale/calm.ogg 0.8 2.0"]))
+	teller.on_key_pressed("fight")
+	var again := _teller(story, teller.save)
+	again.on_loaded()
+	again.on_frame(0.2)
+	_check("  goes on from a save: %s" % _did, _did == PackedStringArray(["play_music_file tale/fight.ogg 1.0 0.0"]))
+	_did.clear()
+	again = _teller({"music": [{"if": [{"is": "marked", "name": "won", "not": true}], "file": "hall.ogg", "fade": 0.5}]})
+	again.on_frame(0.2)
+	again.save.story.marks.won = 1
+	again.on_frame(0.2)
+	_check("  ends when nothing says there is any: %s" % _did, _did == PackedStringArray(["play_music_file tale/hall.ogg 1.0 0.5", "stop_music 0.5"]))
 
 
 # ---- People ----

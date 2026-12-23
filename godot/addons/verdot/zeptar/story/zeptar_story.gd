@@ -9,6 +9,8 @@ extends "../../story/editing/story_whole.gd"
 ## Steps with names, which several events can run
 @export var steps: Array[ZeptarStorySteps] = []
 @export var shops: Array[ZeptarStoryShop] = []
+## The mod's own music. The first whose conditions hold is heard; where none is, the game's own.
+@export var music: Array[ZeptarStoryMusic] = []
 ## What there is to do, for the journal
 @export var quests: Array[ZeptarStoryQuest] = []
 ## Creatures that stand, walk a path, wander or follow the player. Of those for one creature, the first whose conditions hold counts.

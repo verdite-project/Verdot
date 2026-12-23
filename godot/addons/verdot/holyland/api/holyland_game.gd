@@ -120,9 +120,38 @@ func play_sound_at(place: Vector3, sound: int, bank := "common") -> void:
 	GameLink.ask("play_sound_at", [bank, sound, place])
 
 
-## The disc's music with a number, until the player goes to another map. False when there is none.
-func play_music(number: int) -> bool:
-	return GameLink.yes("play_music", [number])
+## A sound of a mod's own, an .ogg (Vorbis) or .wav by its mod and its place in it: "my-mod/sounds/bell.ogg". loudness: 1 is as the file
+## has it. The player's volume counts as for the game's sounds.
+func play_file(file: String, loudness := 1.0) -> HolylandSound:
+	return HolylandSound.new(GameLink.number("play_file", [file, loudness]))
+
+
+## The same heard from a place, up to `reach` metres away; `place` of what it gives may be changed to move it
+func play_file_at(place: Vector3, file: String, reach := 20.0, loudness := 1.0) -> HolylandSound:
+	var sound := HolylandSound.new(GameLink.number("play_file", [file, 0.0]))
+	sound.has_place = true
+	sound.place = place
+	sound.reach = reach
+	sound.loudness = loudness
+	var scripts := GameLink.scripts()
+	if scripts != null:
+		scripts.follow(sound)
+	return sound
+
+
+## The disc's music with a number, until the player goes to another map; or a mod's own, "my-mod/music/hall.ogg", over and over in place of the
+## game's, also in other maps, until stop_music or a load (loudness and fade, in seconds, are for these; an .ogg's comments LOOPSTART and
+## LOOPLENGTH, in samples, say what is repeated). False when there is none.
+func play_music(music: Variant, loudness := 1.0, fade := 2.0) -> bool:
+	if music is String:
+		return GameLink.yes("play_music_file", [music, loudness, fade])
+	stop_music(fade)
+	return GameLink.yes("play_music", [music])
+
+
+## Ends a mod's own music: the game's is heard again
+func stop_music(fade := 2.0) -> void:
+	GameLink.ask("stop_music", [fade])
 
 
 ## The story as the game itself keeps it, bytes that the maps' scripts read and write: one of its 64 flags. For a mod's own, use `save`.

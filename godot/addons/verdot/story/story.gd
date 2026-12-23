@@ -9,6 +9,7 @@ const Kinds := preload("story_words.gd")
 const StoryFile := preload("story_file.gd")
 
 const NEAR_EVERY := 0.1 # seconds between two looks at where the player is
+const HEARD_WITHIN_M := 20.0
 const MOST_CARRIED := 99
 const DEEPEST := 100 # lists of steps that wait for another to end
 const MOST_STEPS := 10000 # at one time, without a wait or a page: a story that runs itself for ever is stopped
@@ -27,6 +28,8 @@ var _busy := {}  # event's place -> true, while its steps are done
 var _until_look := 0.0
 var _fresh := false # a game was begun or loaded, and no frame has been since
 var _steps_now := 0
+var _music := "" # the file it has playing
+var _music_fade := 0.0 # that one's, for its end too
 var _life := 0 # another after each load: steps that waited over one are not gone on with
 
 
@@ -54,6 +57,7 @@ func _init(file: StoryFile, words: GDScript, teller: Object) -> void:
 func loaded() -> void:
 	_near.clear()
 	_busy.clear()
+	_music = ""
 	_life += 1
 	_fresh = true
 
@@ -69,6 +73,7 @@ func frame(seconds: float) -> void:
 	if _until_look <= 0.0:
 		_until_look = NEAR_EVERY
 		_look_near()
+		_look_at_music()
 
 
 ## The player came to another place: `event` is the game's word for it
@@ -331,6 +336,43 @@ func _do_if(step: Dictionary, _about: About) -> Array:
 
 func _do_run(step: Dictionary, _about: About) -> Array:
 	return _file.lists.get(step.steps, [])
+
+
+# ---- Sounds and music: save.story.music is what "play_music" asked for ----
+
+func _do_play(step: Dictionary, _about: About) -> void:
+	var file := "%s/%s" % [mod_id, step.file]
+	if step.position.is_empty():
+		game.play_file(file, step.loudness / 100.0)
+	elif step.reach > 0.0:
+		game.play_file_at(_place(step.position), file, _metres(step.reach), step.loudness / 100.0)
+	else:
+		game.play_file_at(_place(step.position), file, HEARD_WITHIN_M, step.loudness / 100.0)
+
+
+func _do_play_music(step: Dictionary, _about: About) -> void:
+	if step.file == "":
+		_story().erase("music")
+	else:
+		_story().music = {"file": step.file, "loudness": step.loudness, "fade": step.fade}
+
+
+func _look_at_music() -> void:
+	var wanted: Dictionary = _story().get("music", {})
+	if wanted.is_empty():
+		for one: Dictionary in _file.music:
+			if _is_here(one) and _all_hold(one["if"]):
+				wanted = one
+				break
+	var file: String = wanted.get("file", "")
+	if file == _music:
+		return
+	_music = file
+	if file == "":
+		game.stop_music(wanted.get("fade", _music_fade))
+	else:
+		_music_fade = wanted.fade
+		game.play_music("%s/%s" % [mod_id, file], wanted.loudness / 100.0, wanted.fade)
 
 
 # ---- Quests: save.story.quests has the stages each has come to, the last last ----

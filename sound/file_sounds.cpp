@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace verdot {
@@ -105,10 +106,27 @@ void add(std::int16_t &sample, float value) {
 
 } // namespace
 
+Loudness heard_from(Place from, const Listener &listener, float reach_m, float loudness) {
+    constexpr float kFullWithin = 0.1F; // of the reach
+    constexpr float kFarEar = 0.7F;     // how much less the ear on the other side hears
+    const float x = from.x - listener.at.x, y = from.y - listener.at.y, z = from.z - listener.at.z;
+    const float distance = std::hypot(x, y, z);
+    if (!(distance < reach_m)) { // (also for what is no number)
+        return {0.0F, 0.0F};
+    }
+    const float near = reach_m * kFullWithin;
+    const float left_over = distance <= near ? 1.0F : 1.0F - (distance - near) / (reach_m - near);
+    const float heading = listener.heading_degrees * std::numbers::pi_v<float> / 180.0F;
+    const float to_the_right = (x * std::cos(heading) - z * std::sin(heading)) / std::max(distance, 1.0F); // -1 to 1; less close by
+    const float level = loudness * left_over * left_over;
+    return {level * (1.0F - kFarEar * std::max(0.0F, to_the_right)), level * (1.0F - kFarEar * std::max(0.0F, -to_the_right))};
+}
+
 struct FileSounds::Voice {
     int number;
     Player player;
     Loudness now, wanted;
+    bool is_new = true; // nothing of it has been heard: its loudness is what it is told, at once
 };
 
 struct FileSounds::Music {
@@ -149,6 +167,7 @@ void FileSounds::set_loudness(int sound, Loudness loudness) {
     for (Voice &voice : sounds_) {
         if (voice.number == sound) {
             voice.wanted = loudness;
+            voice.now = voice.is_new ? loudness : voice.now;
         }
     }
 }
@@ -184,6 +203,7 @@ void FileSounds::stop_all() {
 void FileSounds::mix(std::span<std::int16_t> samples, float sounds_volume, float music_volume) {
     const float ramp = 1.0F / (kRampSeconds * static_cast<float>(rate_hz_));
     for (Voice &voice : sounds_) {
+        voice.is_new = voice.is_new && samples.empty();
         for (std::size_t i = 0; i + 1 < samples.size() && !voice.player.is_over(); i += 2) {
             const Frame frame = voice.player.next();
             voice.now = {toward(voice.now.left, voice.wanted.left, ramp), toward(voice.now.right, voice.wanted.right, ramp)};

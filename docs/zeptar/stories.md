@@ -7,6 +7,8 @@ In the Verdot dock's Mod tab, press **Story**. The Inspector shows the mod's sto
 - **Shops**: opened by the step `Shop`.
 - **Quests**: what there is to do, in stages. The step `Quest` brings one to a stage, and the step `Journal` shows them all, from a key of
   the mod's for one.
+- **Music**: your own `.ogg` or `.wav` files in the mod's folder, each with where and when it is heard. The step `Play` plays a sound of
+  yours once, from a place if you give one.
 - **People**: creatures that stand, walk a path, wander or follow the player, and fight only when you say so.
 
 Things are named as you named them: `smith` is the creature with that id, or of that kind, in your mod. The game's own go by number, which

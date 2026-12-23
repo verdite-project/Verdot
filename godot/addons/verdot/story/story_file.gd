@@ -9,6 +9,7 @@ var events: Array[Dictionary] = []
 var lists := {} ## name -> steps, for "run"
 var shops := {} ## name -> shop
 var people: Array = []
+var music: Array = []
 var quests := {} ## name -> quest
 var problems := PackedStringArray()
 
@@ -33,7 +34,7 @@ func _read(text: String) -> void:
 		return
 	var all: Dictionary = json.data
 	for key: String in all:
-		if key not in ["format", "events", "steps", "shops", "people", "quests"]:
+		if key not in ["format", "events", "steps", "shops", "people", "quests", "music"]:
 			problems.append("\"%s\" is not known" % key)
 	for given: Variant in _array(all.get("events", []), "events"):
 		var event := _event(given, "events[%d]" % events.size())
@@ -48,6 +49,7 @@ func _read(text: String) -> void:
 		var quest := _fields(all.quests[name], Kinds.QUEST, "quests.%s" % name)
 		if not quest.is_empty():
 			quests[name] = quest
+	music = _records(all.get("music", []), _words.MUSIC, "music")
 	people = _records(all.get("people", []), _words.PERSON, "people")
 	for i in events.size():
 		_check_names(events[i].get("do", []), "events[%d]" % i)
@@ -67,7 +69,7 @@ func _event(given: Variant, where: String) -> Dictionary:
 
 
 func _steps(given: Variant, where: String) -> Array:
-	return _chosen(given, "do", _words.STEPS, where, [])
+	return _chosen(given, "do", Kinds.steps_of(_words), where, [])
 
 
 func _conditions(given: Variant, where: String) -> Array:
@@ -148,6 +150,8 @@ func _simple(given: Variant, what: String) -> Variant:
 	match what:
 		Kinds.TEXT, Kinds.WORDS, Kinds.NAME, Kinds.ATTRIBUTE:
 			return given if given is String else null
+		Kinds.FILE:
+			return given if given is String and (given == "" or given.get_extension().to_lower() in ["ogg", "wav"]) else null
 		Kinds.NUMBER:
 			return int(given) if is_number and absf(given) <= 1.0e9 else null
 		Kinds.REAL, Kinds.HEADING:

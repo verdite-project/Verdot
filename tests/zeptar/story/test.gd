@@ -30,6 +30,7 @@ func _initialize() -> void:
 	await _events()
 	await _shops()
 	await _quests()
+	await _films()
 	await _music()
 	_people()
 	print("%d checks, %d failed" % [_checked, _failed])
@@ -89,7 +90,7 @@ func _asked(name: String, a: Variant = null, b: Variant = null, c: Variant = nul
 		"player_equipment": return 400 if a == ZeptarPlayer.Slot.RIGHT_HAND else -1
 		"player_attribute": return 12
 		"setting": return 2
-		_: _did.append(" ".join([name, a, b, c].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
+		_: _did.append(" ".join([name, a, b, c, d].filter(func(one: Variant) -> bool: return one != null).map(func(one: Variant) -> String: return str(one))))
 	return null
 
 
@@ -317,6 +318,16 @@ func _quests() -> void:
 	_check("the journal: %s" % [_pages], _pages[0] == ["Journal", "1 to do.", PackedStringArray(["The Bell", "Rats (done)", "Close"])]
 			and _pages[1] == ["Rats", "Kill them.\n\nThey are dead.", PackedStringArray()] and _pages.size() == 3)
 	_check("  what it has come to: %s" % teller.save.story, teller.save.story.marks == {"right": 1} and _did[2] == "notice Done: Rats")
+
+
+# ---- A film ----
+
+func _films() -> void:
+	var teller := _teller({"events": [{"when": "key_pressed", "key": "see", "do": [
+			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [1000, -2000, 2000]},
+			{"do": "film", "position": [1000, -2000, 3000], "looks_at": [2000, -1000, 3000], "seconds": 1.5}, {"do": "film_end"}]}]})
+	teller.on_key_pressed("see")
+	_check("a film: %s" % _did, _did == PackedStringArray(["film (1.0, 2.0, -3.0) -180.0 0.0 0.0", "film (1.0, 2.0, -3.0) -90.0 45.0 1.5", "end_film"]))
 
 
 # ---- Sounds and music ----

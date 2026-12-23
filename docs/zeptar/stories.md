@@ -9,6 +9,8 @@ In the Verdot dock's Mod tab, press **Story**. The Inspector shows the mod's sto
   the mod's for one.
 - **Music**: your own `.ogg` or `.wav` files in the mod's folder, each with where and when it is heard. The step `Play` plays a sound of
   yours once, from a place if you give one.
+- **Films**: the step `Film` shows the game from a place you choose, looking at another, and moves there in the seconds you give; the player
+  stands still, unhurt, until `Film End`. Put `Wait` steps between for as long as each picture is to be seen.
 - **People**: creatures that stand, walk a path, wander or follow the player, and fight only when you say so.
 
 Things are named as you named them: `smith` is the creature with that id, or of that kind, in your mod. The game's own go by number, which

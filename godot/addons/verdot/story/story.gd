@@ -338,6 +338,14 @@ func _do_run(step: Dictionary, _about: About) -> Array:
 	return _file.lists.get(step.steps, [])
 
 
+func _do_film(step: Dictionary, _about: About) -> void:
+	game.film(_place(step.position), _place(step.looks_at), maxf(step.seconds, 0.0))
+
+
+func _do_film_end(_step: Dictionary, _about: About) -> void:
+	game.end_film()
+
+
 # ---- Sounds and music: save.story.music is what "play_music" asked for ----
 
 func _do_play(step: Dictionary, _about: About) -> void:

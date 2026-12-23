@@ -180,6 +180,26 @@ func stop_music(fade := 2.0) -> void:
 	GameLink.ask("stop_music", [fade])
 
 
+## The picture is seen from `place`, towards `looks_at`, and no longer from the player's eyes; they stand still and nothing hurts them.
+## seconds: how long the camera takes to go there from where it is; 0: it is there at once. The game goes on meanwhile:
+## `game.film(a, b); game.film(c, d, 4.0); await game.wait(4.0); game.end_film()`. It ends by itself when the player is taken elsewhere, at a
+## load, and a minute after its last shot. False when the place is outside the world.
+func film(place: Vector3, looks_at: Vector3, seconds := 0.0) -> bool:
+	var way := looks_at - place
+	var heading := rad_to_deg(atan2(-way.x, -way.z))
+	var down := rad_to_deg(atan2(-way.y, Vector2(way.x, way.z).length()))
+	return GameLink.yes("film", [place, heading, down, seconds])
+
+
+## The picture is the player's own again
+func end_film() -> void:
+	GameLink.ask("end_film")
+
+
+func is_filming() -> bool:
+	return GameLink.yes("is_filming")
+
+
 ## One of the game's own event flags (0 to 31), which its areas' scripts read; for a mod's own, use `save`
 func flag(number: int) -> bool:
 	return GameLink.yes("flag", [number])
